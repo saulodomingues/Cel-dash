@@ -152,7 +152,7 @@ test('config: valores fora da faixa são corrigidos e o painel não vê caminhos
   const c = setConfig({ claude: { intervalMin: 1, credentialsFile: '/x' }, pixelShift: { maxPx: 99 }, screens: [{ id: 'tela3', enabled: false }, { id: 'zzz' }], night: { start: 'abc' } });
   assert.equal(c.claude.intervalMin, 5);
   assert.equal(c.pixelShift.maxPx, 8);
-  assert.deepEqual(c.screens.map((s) => s.id), ['tela3', 'tela1', 'tela2', 'news', 'gif']);
+  assert.deepEqual(c.screens.map((s) => s.id), ['tela3', 'tela1', 'tela2', 'news', 'printer', 'gif']);
   assert.equal(c.screens.find((s) => s.id === 'gif').enabled, false);
   // tempo por tela: padrão para config antiga, null = geral, limites e automático só nas manchetes
   assert.equal(c.screens.find((s) => s.id === 'tela1').seconds, 180);
@@ -297,4 +297,57 @@ test('manchetes: lê RSS e Atom, decodifica, filtra e mistura as fontes', async 
   assert.ok(!out.some((x) => x.title === 'Notícia velha'));      // mais antiga que 12 h
   assert.equal(out.filter((x) => /frente fria/i.test(x.title)).length, 1); // duplicada entre fontes
   assert.deepEqual(out.map((x) => x.source), ['Site A', 'Site B']); // mais recente primeiro; a cópia de outra fonte sai
+});
+
+test('impressora: cliente MQTT conversa com um broker de teste (TLS) e junta os relatórios', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const tls = await import('node:tls');
+  const { Mqtt, parsePackets, encodeLength } = await import('../widgets/printer/mqtt.js');
+  const pc = await import('../widgets/printer/collector.js');
+  const { printerActive } = await import('../widgets/printer/state.shared.js');
+  assert.deepEqual([...encodeLength(321)], [0xc1, 0x02]);
+  // certificado descartável
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mqtt-'));
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', `${dir}/k.pem`, '-out', `${dir}/c.pem`, '-days', '1', '-subj', '/CN=localhost'], { stdio: 'ignore' });
+  const got = {};
+  const server = tls.createServer({ key: fs.readFileSync(`${dir}/k.pem`), cert: fs.readFileSync(`${dir}/c.pem`) }, (s) => {
+    let buf = Buffer.alloc(0);
+    s.on('data', (d) => {
+      const r = parsePackets(Buffer.concat([buf, d])); buf = r.rest;
+      for (const p of r.packets) {
+        if (p.type === 1) { got.user = p.body.subarray(p.body.length - 30).toString(); s.write(Buffer.from([0x20, 2, 0, 0])); }
+        if (p.type === 8) {
+          got.topic = p.body.subarray(4, 4 + p.body.readUInt16BE(2)).toString();
+          const send = (obj, qos1) => {
+            const t = Buffer.from('device/X/report'), pl = Buffer.from(JSON.stringify(obj));
+            const tl = Buffer.from([0, t.length]), id = qos1 ? Buffer.from([0, 7]) : Buffer.alloc(0);
+            const body = Buffer.concat([tl, t, id, pl]);
+            s.write(Buffer.concat([Buffer.from([qos1 ? 0x32 : 0x30]), encodeLength(body.length), body]));
+          };
+          send({ print: { gcode_state: 'RUNNING', mc_percent: 10, total_layer_num: 420, subtask_name: 'peca' } });
+          send({ print: { mc_percent: 64, layer_num: 182 } }, true); // só a mudança, em QoS 1
+        }
+        if (p.type === 4) got.puback = true;
+      }
+    });
+  });
+  await new Promise((r) => server.listen(0, r));
+  pc.resetState();
+  const m = new Mqtt({ host: 'localhost', port: server.address().port, clientId: 'teste', username: 'u_1', password: 'tok', rejectUnauthorized: false });
+  m.on('connect', () => m.subscribe('device/X/report'));
+  m.on('message', (_t, pl) => pc.applyReport(JSON.parse(pl)));
+  m.connect();
+  await new Promise((r) => setTimeout(r, 800));
+  m.end(); server.close();
+  assert.equal(got.topic, 'device/X/report');
+  assert.ok(got.puback, 'confirma mensagens QoS 1');
+  const snap = pc.snapshot({ name: 'A1', model: 'A1' });
+  assert.equal(snap.state, 'RUNNING'); assert.equal(snap.percent, 64); assert.equal(snap.layer, 182); assert.equal(snap.totalLayers, 420); assert.equal(snap.file, 'peca');
+  assert.equal(printerActive({ configured: true, ...snap }), true);
+  pc.applyReport({ print: { gcode_state: 'FINISH' } });
+  const fin = pc.snapshot({});
+  assert.ok(fin.doneAt);
+  assert.equal(printerActive({ configured: true, ...fin }), true);                          // concluída há pouco
+  assert.equal(printerActive({ configured: true, ...fin }, fin.doneAt + 16 * 60_000), false); // depois de 15 min sai
+  assert.equal(printerActive({ configured: true, state: 'IDLE' }), false);
 });

@@ -5,16 +5,18 @@ import { tela3 } from './screens/tela3.js';
 import { idle } from './screens/idle.js';
 import { gif } from './screens/gif.js';
 import { news, mount as mountNews } from './screens/news.js';
+import { printer } from './screens/printer.js';
+import { printerActive } from '/widgets/printer/state.shared.js';
 import { tick } from '/widgets/clock/view.js';
 import * as burnin from './burnin.js';
 
-const SCREENS = { tela1, tela2, tela3, gif, news };
+const SCREENS = { tela1, tela2, tela3, gif, news, printer };
 // telas com parte animada própria: chamadas depois que o HTML muda
 const MOUNT = { news: mountNews, tela1: mountTela1 };
 // chamadas antes de trocar o conteúdo (guardam estado, ex.: onde o letreiro parou)
 const BEFORE = [leaveTela1];
 // telas que só entram na rotação se tiverem conteúdo
-const HAS_CONTENT = { gif: (c) => (c.gif?.items || []).length > 0, news: (c, d) => (d.news?.data?.items || []).length > 0 };
+const HAS_CONTENT = { gif: (c) => (c.gif?.items || []).length > 0, news: (c, d) => (d.news?.data?.items || []).length > 0, printer: (c, d) => printerActive(d.printer?.data) };
 const W = 780, H = 360;
 const qs = new URLSearchParams(location.search);
 const PINNED = qs.get('screen');       // ?screen=tela2 fixa uma tela

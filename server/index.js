@@ -14,6 +14,7 @@ import * as updater from './updater.js';
 import * as display from './display.js';
 import * as claudeAuth from '../widgets/claude/auth.js';
 import * as claudeCollector from '../widgets/claude/collector.js';
+import * as bambu from '../widgets/printer/cloud.js';
 
 const DEMO = process.env.DEMO === '1';
 const MIME = {
@@ -114,6 +115,7 @@ function secretsStatus() {
     claudeManualHasRefresh: Boolean(s.claude?.refreshToken),
     claudeManualExpiresAt: s.claude?.expiresAt || null,
     gitToken: Boolean(s.git?.token),
+    bambu: s.bambu?.accessToken ? { email: s.bambu.email || '', expiresAt: s.bambu.expiresAt || null } : null,
   };
 }
 
@@ -192,7 +194,36 @@ async function api(req, res, url) {
     if (JSON.stringify(before.system) !== JSON.stringify(after.system)) scheduler.refresh('system');
     if (before.tela1.clockExtra !== after.tela1.clockExtra || JSON.stringify(before.quotes) !== JSON.stringify(after.quotes)) scheduler.refresh('quotes');
     if (JSON.stringify(before.news) !== JSON.stringify(after.news) || JSON.stringify(before.screens) !== JSON.stringify(after.screens)) scheduler.refresh('news');
+    if (JSON.stringify(before.printer) !== JSON.stringify(after.printer)) scheduler.refresh('printer');
     return send(res, 200, { config: after, portChanged: before.port !== after.port });
+  }
+  // ---------- impressora Bambu (nuvem) ----------
+  if (p === '/api/admin/bambu/login' && m === 'POST') {
+    const { email, password, code, region } = await readBody(req);
+    if (!email || (!password && !code)) return send(res, 400, { error: 'Informe e-mail e senha.' });
+    const reg = region === 'china' ? 'china' : 'global';
+    const r = await bambu.login(reg, { email: String(email).trim(), password, code });
+    if (r.need) return send(res, 200, { need: r.need });
+    const mqttUser = await bambu.mqttUser(reg, r.token.accessToken);
+    saveSecrets({ ...getSecrets(), bambu: { email: String(email).trim(), accessToken: r.token.accessToken, refreshToken: r.token.refreshToken || null, expiresAt: Date.now() + (r.token.expiresIn || 7776000) * 1000, mqttUser } });
+    const list = await bambu.devices(reg, r.token.accessToken).catch(() => []);
+    const c = getConfig();
+    const pick = list.find((d) => d.id === c.printer.device) || list[0];
+    const after = setConfig({ ...c, printer: { ...c.printer, enabled: Boolean(pick), region: reg, device: pick?.id || '', deviceName: pick?.name || '', deviceModel: pick?.model || '' } });
+    scheduler.refresh('printer');
+    return send(res, 200, { secrets: secretsStatus(), devices: list, config: after });
+  }
+  if (p === '/api/admin/bambu/devices' && m === 'GET') {
+    const b = getSecrets().bambu;
+    if (!b?.accessToken) return send(res, 400, { error: 'Conta Bambu não conectada.' });
+    return send(res, 200, { devices: await bambu.devices(getConfig().printer.region, b.accessToken) });
+  }
+  if (p === '/api/admin/bambu/logout' && m === 'POST') {
+    const s = { ...getSecrets() }; delete s.bambu; saveSecrets(s);
+    const c = getConfig();
+    const after = setConfig({ ...c, printer: { ...c.printer, enabled: false } });
+    scheduler.refresh('printer');
+    return send(res, 200, { secrets: secretsStatus(), config: after });
   }
   if (p === '/api/admin/claude/login' && m === 'POST') {
     return send(res, 200, { url: claudeAuth.startLogin() });

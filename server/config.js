@@ -23,10 +23,11 @@ export const DEFAULTS = {
     { id: 'tela2', enabled: true, seconds: 60 },
     { id: 'tela3', enabled: true, seconds: 45 },
     { id: 'news', enabled: true, seconds: null, auto: true }, // manchetes: só entra na rotação se houver manchetes
+    { id: 'printer', enabled: true, seconds: 60 }, // impressora 3D: só entra na rotação enquanto imprime (ou logo depois)
     { id: 'gif', enabled: false, seconds: 30 }, // tela cheia de GIF: desligada por padrão; só entra na rotação se houver imagem
   ],
   gif: { items: [], fit: 'contain', full: '*' }, // items: [{ file, name }] em data/media; full: GIF da tela cheia ('*' = alterna)
-  tela1: { clockExtra: 'calendar', clockGif: '*' }, // clockExtra: 'calendar' | 'quotes' | 'gif' | 'none'; clockGif: arquivo em data/media ou '*' = alterna entre todos
+  tela1: { clockExtra: 'calendar', clockGif: '*', printerSlot: true }, // printerSlot: impressora ao lado do relógio enquanto imprime // clockExtra: 'calendar' | 'quotes' | 'gif' | 'none'; clockGif: arquivo em data/media ou '*' = alterna entre todos
   // contadores do Claude nas telas 1 e 2: quais e em que ordem; estatística de 7 dias na tela 1
   claudeView: {
     counters: [{ id: 'session', enabled: true }, { id: 'model', enabled: true }, { id: 'week', enabled: true }, { id: 'stats', enabled: true }],
@@ -45,6 +46,8 @@ export const DEFAULTS = {
   idle: { enabled: true, afterMin: 10, offAfterMin: 20 },
   update: { enabled: true, intervalMin: 5 },
   weather: { intervalMin: 15 },
+  // impressora 3D Bambu Lab pela nuvem (conta e token em secrets.bambu)
+  printer: { enabled: false, region: 'global', device: '', deviceName: '', deviceModel: '' },
   // manchetes: fontes do catálogo (widgets/news/catalog.shared.js) + endereços de feed colados
   news: { feeds: ['g1', 'folha', 'bbc', 'agbrasil', 'tecnoblog'], custom: [], ticker: true, seconds: 12, crawl: 'normal', intervalMin: 10, maxAgeHours: 12, blockWords: [], maxItems: 20 },
   quotes: { items: ['USD', 'EUR', 'BTC', 'ETH', 'IBOV', 'SPX'], intervalMin: 5 }, // ids de widgets/quotes/catalog.shared.js, até 6
@@ -123,6 +126,10 @@ function sanitize(c) {
   c.news.maxAgeHours = clamp(Math.round(c.news.maxAgeHours), 1, 72);
   c.news.blockWords = c.news.blockWords.map((w) => String(w).trim()).filter(Boolean).slice(0, 30);
   c.news.maxItems = clamp(Math.round(c.news.maxItems), 3, 40);
+  c.printer.region = c.printer.region === 'china' ? 'china' : 'global';
+  c.printer.device = /^[A-Za-z0-9]{6,40}$/.test(c.printer.device) ? c.printer.device : '';
+  c.printer.deviceName = c.printer.deviceName.slice(0, 60);
+  c.printer.deviceModel = c.printer.deviceModel.slice(0, 40);
   c.display.browser = c.display.browser === 'fully' ? 'fully' : 'chrome';
   c.gif.fit = c.gif.fit === 'cover' ? 'cover' : 'contain';
   c.gif.items = c.gif.items.filter((i) => i && /^[a-f0-9]{16}\.(gif|png|jpg|webp)$/.test(i.file)).map((i) => ({ file: i.file, name: String(i.name || i.file).slice(0, 80) }));

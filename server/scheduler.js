@@ -22,7 +22,7 @@ function saveCache() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     const out = {};
-    for (const [id, st] of Object.entries(state)) if (st.data && st.at) out[id] = { data: st.data, at: st.at };
+    for (const [id, st] of Object.entries(state)) if (st.data && st.at && !collectors.get(id)?.noCache) out[id] = { data: st.data, at: st.at };
     try { writeJsonAtomic(CACHE, out, 0o644); } catch (e) { console.error('cache:', e.message); }
   }, 2000);
 }
@@ -53,7 +53,7 @@ async function run(id) {
     const data = DEMO && mod.demo ? mod.demo(c) : await mod.collect(c);
     state[id] = { data, at: Date.now(), error: null, errorAt: null };
     fails.set(id, 0);
-    if (!DEMO) saveCache();
+    if (!DEMO && !mod.noCache) saveCache();
   } catch (e) {
     const n = (fails.get(id) || 0) + 1;
     fails.set(id, n);

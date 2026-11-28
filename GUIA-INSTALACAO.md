@@ -143,6 +143,7 @@ Para conferir a tela, abra `http://localhost:8080/probe`. A página mostra o tam
 - **Claude na tela principal:** quais contadores aparecem e em que ordem, e se mostra os últimos 7 dias.
 - **GIFs:** envie vários de uma vez e escolha onde cada um aparece: ao lado do relógio, ao lado do Claude ou em tela cheia. O botão direito num GIF abre um atalho para isso.
 - **Manchetes:** fontes (g1, Folha, BBC Brasil, Agência Brasil, Tecnoblog…, ou o endereço RSS de qualquer site), tempo de cada manchete, palavras para esconder, e o **letreiro na tela principal**, ligado ou não.
+- **Impressora 3D (Bambu Lab):** entre com a conta Bambu (e-mail, senha e, se pedir, o código enviado por e-mail) e escolha a impressora. Funciona pela nuvem, com a impressora em qualquer rede. A tela "Impressora" só aparece enquanto imprime, e o anel de progresso pode ocupar o lugar ao lado do relógio.
 - **Cidade do tempo:** busque a sua cidade. O padrão é São Paulo.
 - **Claude:** veja a seção abaixo.
 - **Brilho e descanso da tela:** brilho de dia e de noite, horário noturno e horário de apagar. Com o Chrome, "apagar" deixa o painel todo preto; no AMOLED, pixel preto fica desligado.
@@ -301,6 +302,7 @@ Depois, religue o servidor com o comando da seção 3.
 - **Tempo, chuva de 15 em 15 min e qualidade do ar:** Open-Meteo, sem chave.
 - **Cotações:** AwesomeAPI (câmbio e cripto) e o gráfico do Yahoo Finance (índices; não oficial).
 - **Manchetes:** feeds RSS/Atom, com parser próprio. A codificação vem do XML, do cabeçalho HTTP e, se não for UTF-8 válido, é lida como Latin-1.
+- **Impressora Bambu:** nuvem da Bambu (`widgets/printer/`): login HTTP e MQTT sobre TLS com cliente próprio em `mqtt.js`. Os relatórios chegam incrementais e são juntados. Não oficial.
 - **Uso do Claude:** endpoint OAuth não documentado (`api.anthropic.com/api/oauth/usage`). A resposta atual traz uma lista `limits` com `kind` (`session`, `weekly_all`, `weekly_scoped`) e `scope.model.display_name`. Pode mudar sem aviso; o coletor espaça bastante as tentativas por causa de 429.
 - **Celular:** Termux:API (`termux-battery-status`, `termux-wifi-connectioninfo`, `termux-brightness`). Cada falha de permissão gera um aviso do Android por cima da tela, por isso há recuo de 30 min.
 - **Regra geral:** uma fonte que falha **nunca** pode derrubar ou esvaziar o painel. Mantenha o último dado bom, mostre "sem dados" ou "carregando…" e registre o motivo no `/admin` → Estado da coleta.

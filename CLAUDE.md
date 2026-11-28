@@ -36,7 +36,7 @@ Reaproveitar um Galaxy S20 parado como monitor de mesa: um painel sempre visíve
 - **Tudo roda no celular.** Sem Raspberry Pi, sem nuvem, sem PC ligado. O S20 é servidor e tela ao mesmo tempo.
 - **Página de configurações** e **construtor de tela**, acessados pelo navegador do PC apontando para o IP do celular.
 - **Conteúdo do painel**: data e hora, previsão do tempo, uso do Claude (assinatura Max) e uso do Fable.
-- **Fora do escopo atual**: e-mails, agenda e Bambu A1. Foram desenhados na v1 e removidos a pedido. Se voltarem, as contas de e-mail seriam IMAP, Microsoft 365 e Gmail.
+- **Fora do escopo atual**: e-mails e agenda. Foram desenhados na v1 e removidos a pedido. Se voltarem, as contas de e-mail seriam IMAP, Microsoft 365 e Gmail. (A Bambu A1 voltou em 28/11/2026, pela nuvem; ver "Impressora 3D".)
 - **Várias telas que se alternam**, por causa do burn-in do AMOLED.
 
 ## Arquitetura proposta (ainda não validada na prática)
@@ -106,6 +106,10 @@ Todos os números dos mocks são de exemplo.
 Seção própria "GIFs" no `/admin`: envio de vários de uma vez, galeria com prévia animada, 4 por linha (2 no celular), só com o botão "Apagar"; botão direito (ou segurar no celular) abre menu com relógio / Claude / tela cheia / apagar e "Onde mostrar" (relógio, Claude e qual GIF vai na tela cheia, `gif.full`; ligar a tela cheia é em Telas). Salvos em `data/media`. Uso como **widget** ao lado do relógio na tela 1 (`tela1.clockExtra = 'gif'`, `clockGif` = um arquivo ou `'*'` para alternar entre todos a cada passagem pela tela; `widgets/gif/view.js`) à direita do card do Claude na tela 1 (`claudeView.gif`, mesmos valores; coluna fixa de 124 px) e, opcionalmente, como tela cheia. O painel reaproveita o mesmo `<img data-keep>` entre redesenhos, para a animação não reiniciar.
 
 Tela cheia: quinta opção da rotação, desligada por padrão. Quarta tela (`gif`): só uma imagem animada em tela cheia sobre preto. Envio em `/admin` → Telas (GIF, PNG, JPG ou WEBP até 20 MB, conferido pelo conteúdo), guardado em `data/media`, servido em `/media/<hex>.<ext>`. Várias imagens: cada passagem pela tela mostra a próxima. Ajuste caber/preencher. Só entra na rotação se houver imagem. O painel não recria o HTML quando nada mudou, para o GIF não reiniciar a cada dado novo.
+
+## Impressora 3D Bambu Lab A1 (28/11/2026)
+
+**Só pela nuvem da Bambu** (o celular fica em outra rede; sem modo LAN, a pedido). `widgets/printer/`: `cloud.js` faz login em `api.bambulab.com` (e-mail e senha; se a conta pedir, código por e-mail — `loginType: verifyCode`; 2FA por app não suportado), lista as impressoras (`/v1/iot-service/api/user/bind`) e descobre o usuário MQTT `u_<uid>`; `mqtt.js` é um cliente MQTT 3.1.1 próprio sobre TLS (sem dependências); `collector.js` mantém a conexão com `us.mqtt.bambulab.com:8883`, assina `device/<serial>/report`, pede `pushall` uma vez e junta os relatórios incrementais. Coleta a cada 10 s, sem gravar cache. Token em `secrets.bambu` (a senha não é guardada; renova antes de vencer). Tela `printer` (anel grande, arquivo, hora de término, camadas, bico/mesa, velocidade, filamento, relógio no canto inferior direito) que **só entra na rotação imprimindo ou até 15 min depois de terminar** (`printerActive`); e, com `tela1.printerSlot`, ocupa o lugar ao lado do relógio enquanto imprime. Config em `/admin` → Impressora 3D. Não oficial e não testado contra a Bambu daqui (rede bloqueada); o cliente MQTT foi testado contra um broker TLS local.
 
 ## Alerta de chuva e qualidade do ar (25/11/2026)
 

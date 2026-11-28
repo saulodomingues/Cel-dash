@@ -3,8 +3,8 @@ import { CATALOG as QUOTES, MAX_QUOTES as MAX_Q } from '/widgets/quotes/catalog.
 // /admin: telas e configurações. Funciona no navegador do PC e no próprio celular.
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const SCREEN_NAMES = { tela1: ['Principal', 'Relógio, tempo e uso do Claude'], tela2: ['Tempo em detalhe', 'Próximas 24 h, sol, chuva, umidade e UV'], tela3: ['Saúde do sistema', 'S20, curva da sessão e latência'], gif: ['GIF', 'Só a imagem animada, em tela cheia. Envie abaixo.'], news: ['Manchetes', 'Notícias passando sozinhas. Configure em Manchetes, abaixo.'] };
-const WIDGET_NAMES = { weather: 'Tempo', claude: 'Uso do Claude', system: 'Sistema do S20', quotes: 'Cotações', news: 'Manchetes' };
+const SCREEN_NAMES = { tela1: ['Principal', 'Relógio, tempo e uso do Claude'], tela2: ['Tempo em detalhe', 'Próximas 24 h, sol, chuva, umidade e UV'], tela3: ['Saúde do sistema', 'S20, curva da sessão e latência'], gif: ['GIF', 'Só a imagem animada, em tela cheia. Envie abaixo.'], news: ['Manchetes', 'Notícias passando sozinhas. Configure em Manchetes, abaixo.'], printer: ['Impressora 3D', 'Só aparece enquanto imprime (e 15 min depois). Configure em Impressora 3D, abaixo.'] };
+const WIDGET_NAMES = { weather: 'Tempo', claude: 'Uso do Claude', system: 'Sistema do S20', quotes: 'Cotações', news: 'Manchetes', printer: 'Impressora 3D' };
 let S = null; // { config, secrets, status, server, demo }
 let dirty = false;
 
@@ -202,6 +202,38 @@ ${items.map((i) => `<option value="${esc(i.file)}" ${S.config.gif.full === i.fil
 </section>`;
 }
 
+// ---------- impressora 3D (Bambu, nuvem) ----------
+let bambuStep = null; // null | 'code'
+let bambuDevices = null;
+function printerSection() {
+  const b = S.secrets.bambu, c = S.config.printer;
+  const st = S.status.printer || {};
+  const d = st.data || {};
+  const status = !b ? '<span class="dot" style="background:var(--muted)"></span> Conta Bambu não conectada'
+    : st.error ? `<span class="dot" style="background:var(--amber)"></span> Conectada, mas sem dados: <span class="err">${esc(st.error)}</span>`
+    : d.waiting ? '<span class="dot" style="background:var(--amber)"></span> Conectando à impressora…'
+    : d.configured ? `<span class="dot" style="background:var(--green)"></span> ${esc(c.deviceName || c.device)} · ${esc(d.state || 'sem estado')}${typeof d.percent === 'number' ? ` · ${d.percent}%` : ''}`
+    : '<span class="dot" style="background:var(--muted)"></span> Escolha a impressora abaixo';
+  const devs = bambuDevices || (c.device ? [{ id: c.device, name: c.deviceName, model: c.deviceModel }] : []);
+  return `
+<section class="card"><h2>Impressora 3D (Bambu Lab)</h2>
+<p class="muted">Pela nuvem da Bambu, a mesma do app Bambu Handy: funciona com a impressora em outra rede e no modo normal. A senha não fica guardada, só o acesso (token). Acesso não oficial: se a Bambu mudar algo, a tela mostra "sem dados".</p>
+<p style="margin-bottom:12px">${status}</p>
+${b ? `<div class="row"><span class="muted" style="flex:1 1 200px">Conta: ${esc(b.email || '—')}</span><button id="bambuLogout">Desconectar</button></div>
+<div class="grid" style="margin-top:12px">
+<label>Impressora<select id="bambuDevice">${devs.map((x) => `<option value="${esc(x.id)}" ${x.id === c.device ? 'selected' : ''}>${esc(x.name || x.id)}${x.model ? ` (${esc(x.model)})` : ''}</option>`).join('') || '<option value="">nenhuma encontrada</option>'}</select></label>
+<button type="button" id="bambuReload" style="align-self:end">Atualizar lista</button>
+${field('tela1.printerSlot', 'Ao lado do relógio enquanto imprime', 'checkbox')}
+</div>` : `<form id="bambuLogin" class="grid">
+<label>E-mail da conta Bambu<input type="text" id="bambuEmail" autocomplete="username" value="${esc(S._bambuEmail || '')}"></label>
+${bambuStep === 'code' ? '<label>Código enviado por e-mail<input type="text" id="bambuCode" autocomplete="one-time-code" inputmode="numeric"></label>' : '<label>Senha<input type="password" id="bambuPass" autocomplete="current-password"></label>'}
+<label>Região<select id="bambuRegion"><option value="global">Global</option><option value="china" ${c.region === 'china' ? 'selected' : ''}>China</option></select></label>
+<button class="primary" style="align-self:end">${bambuStep === 'code' ? 'Confirmar código' : 'Entrar'}</button>
+</form>
+${bambuStep === 'code' ? '<p class="muted" style="margin-top:8px">A Bambu mandou um código para o seu e-mail. Cole aqui.</p>' : ''}`}
+</section>`;
+}
+
 // ---------- manchetes ----------
 function newsSection() {
   const n = S.config.news;
@@ -357,6 +389,8 @@ ${gifSection()}
 
 ${newsSection()}
 
+${printerSection()}
+
 <section class="card"><h2>Estado da coleta</h2><p class="muted">Se uma fonte falha, o painel mantém o último dado e segue funcionando.</p>
 <div class="status">${statusRows()}</div></section>
 
@@ -504,6 +538,31 @@ ${item('full', 'Na tela cheia', onFull)}
     S.config.gif = r.config.gif; S.config.tela1 = r.config.tela1; S.config.claudeView.gif = r.config.claudeView.gif;
     render(); toast('GIF apagado.');
   })));
+  document.getElementById('bambuLogin')?.addEventListener('submit', guard(async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button'); btn.disabled = true;
+    const email = document.getElementById('bambuEmail').value.trim();
+    S._bambuEmail = email;
+    try {
+      const r = await call('POST', '/api/admin/bambu/login', { email, password: document.getElementById('bambuPass')?.value, code: document.getElementById('bambuCode')?.value, region: document.getElementById('bambuRegion').value });
+      if (r.need === 'code') { bambuStep = 'code'; render(); toast('Código enviado para o seu e-mail.'); return; }
+      bambuStep = null; bambuDevices = r.devices; S.secrets = r.secrets; S.config.printer = r.config.printer;
+      render(); toast(r.devices.length ? 'Conta conectada.' : 'Conta conectada, mas nenhuma impressora encontrada nela.');
+      setTimeout(guard(load), 12000);
+    } finally { btn.disabled = false; }
+  }));
+  document.getElementById('bambuLogout')?.addEventListener('click', guard(async () => {
+    const r = await call('POST', '/api/admin/bambu/logout');
+    S.secrets = r.secrets; S.config.printer = r.config.printer; bambuDevices = null; render(); toast('Conta Bambu desconectada.');
+  }));
+  document.getElementById('bambuReload')?.addEventListener('click', guard(async () => {
+    bambuDevices = (await call('GET', '/api/admin/bambu/devices')).devices; render(); toast(`${bambuDevices.length} impressora(s) na conta.`);
+  }));
+  document.getElementById('bambuDevice')?.addEventListener('change', (e) => {
+    const x = (bambuDevices || []).find((d) => d.id === e.target.value);
+    Object.assign(S.config.printer, { device: e.target.value, enabled: Boolean(e.target.value), ...(x ? { deviceName: x.name, deviceModel: x.model } : {}) });
+    dirty = true; document.getElementById('save').disabled = false;
+  });
   app.querySelectorAll('[data-feed]').forEach((el) => el.addEventListener('change', () => {
     const set = new Set(S.config.news.feeds);
     if (el.checked) set.add(el.dataset.feed); else set.delete(el.dataset.feed);
