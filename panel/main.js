@@ -46,6 +46,7 @@ function render() {
       for (const fn of BEFORE) fn(stage);
       const keep = new Map([...stage.querySelectorAll('[data-keep]')].map((el) => [keyOf(el), el]));
       stage.innerHTML = html; st.lastHtml = html;
+      tick(stage, now); // relógios vazios no HTML (data-clock) não piscam até o próximo segundo
       for (const n of stage.querySelectorAll('[data-keep]')) {
         const old = keep.get(keyOf(n));
         if (old) { old.setAttribute('style', n.getAttribute('style') || ''); n.replaceWith(old); keep.delete(keyOf(n)); }

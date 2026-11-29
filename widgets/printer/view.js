@@ -54,7 +54,7 @@ ${ringSvg(pct, 220, 14, ringColor, center, sub)}
 </div>
 <div style="display: flex; align-items: center; gap: 14px">
 <div style="flex: 1; height: 4px; border-radius: 2px; background: #1C1E22; overflow: hidden"><div style="width: ${Math.max(0, Math.min(100, pct || 0))}%; height: 100%; background: ${ringColor}"></div></div>
-<span data-clock="hm" style="${SG}; font-size: 22px; color: ${clockMood(now, data.weather).digits}"></span>
+<span data-clock="hm" style="${SG}; font-size: 22px; color: ${clockMood(now, data.weather).digits}">${hm(now)}</span>
 </div>
 </div>`;
 }
