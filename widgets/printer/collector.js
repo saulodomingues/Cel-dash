@@ -16,6 +16,11 @@ let lastAt = 0;            // hora do último relatório
 let doneAt = 0;            // quando terminou (FINISH/FAILED), para mostrar "concluída" por um tempo
 let lastError = null;
 let retryAt = 0;
+let phase = 'idle';        // tls | auth | subscribed (situação da conexão, para o /admin)
+let connectedAt = 0;
+let lastPushall = 0;
+let cloudInfo = null;      // { at, online } da lista de impressoras da conta
+
 
 function merge(dst, src) {
   for (const [k, v] of Object.entries(src)) {
@@ -89,16 +94,40 @@ function ensure(ctx, b) {
     username: b.mqttUser, password: b.accessToken,
   });
   conn = { key, mqtt };
+  phase = 'tls'; connectedAt = 0;
   mqtt.on('connect', () => {
-    lastError = null;
+    lastError = null; phase = 'auth';
     mqtt.subscribe(`device/${cfg.device}/report`);
-    // pede o estado completo uma vez (depois chegam só as mudanças)
-    mqtt.publish(`device/${cfg.device}/request`, JSON.stringify({ pushing: { sequence_id: '0', command: 'pushall' } }));
   });
-  mqtt.on('message', (_t, payload) => { try { applyReport(JSON.parse(payload.toString('utf8'))); } catch { /* mensagem que não é JSON */ } });
+  mqtt.on('subscribed', () => { phase = 'subscribed'; connectedAt = Date.now(); pushall(cfg); });
+  mqtt.on('message', (_t, payload) => { try { applyReport(JSON.parse(payload.toString('utf8'))); lastError = null; } catch { /* mensagem que não é JSON */ } });
   mqtt.on('error', (e) => { lastError = e.message; });
-  mqtt.on('close', () => { retryAt = Date.now() + 30_000; });
+  mqtt.on('close', () => {
+    retryAt = Date.now() + 30_000;
+    // fechou sem dizer por quê: a nuvem costuma fazer isso quando não aceita o usuário ou o tópico
+    if (!lastError) lastError = phase === 'tls' ? 'não consegui abrir a conexão com a nuvem da Bambu'
+      : phase === 'auth' ? `a nuvem da Bambu fechou a conexão logo depois do login (usuário ${b.mqttUser})`
+      : 'a nuvem da Bambu fechou a conexão; tentando de novo';
+    phase = 'idle';
+  });
   mqtt.connect();
+}
+
+// Pede o estado completo (depois chegam só as mudanças). Repete enquanto nada chega.
+function pushall(cfg) {
+  lastPushall = Date.now();
+  try { conn?.mqtt.publish(`device/${cfg.device}/request`, JSON.stringify({ pushing: { sequence_id: '0', command: 'pushall', version: 1, push_target: 1 } })); } catch { /* conexão caindo */ }
+}
+
+// Se a impressora não responde, confere na lista da conta se ela está online (no máximo a cada 3 min).
+async function checkOnline(ctx, b) {
+  if (cloudInfo && Date.now() - cloudInfo.at < 180_000) return cloudInfo.online;
+  try {
+    const list = await cloud.devices(ctx.config.printer.region, b.accessToken);
+    const d = list.find((x) => x.id === ctx.config.printer.device);
+    cloudInfo = { at: Date.now(), online: d ? Boolean(d.online) : null, found: Boolean(d) };
+  } catch { cloudInfo = { at: Date.now(), online: null }; }
+  return cloudInfo.online;
 }
 
 export async function collect(ctx) {
@@ -110,7 +139,15 @@ export async function collect(ctx) {
   const dev = { name: cfg.deviceName, model: cfg.deviceModel };
   if (!lastAt) {
     if (lastError) throw new Error(lastError);
-    return { configured: true, waiting: true, ...snapshot(dev) };
+    if (phase === 'subscribed' && Date.now() - connectedAt > 20_000) {
+      if (Date.now() - lastPushall > 60_000) pushall(cfg);
+      const online = await checkOnline(ctx, b);
+      if (cloudInfo?.found === false) throw new Error('a impressora escolhida não está mais na conta; clique em Atualizar lista');
+      if (online === false) throw new Error('a impressora está offline na nuvem da Bambu (desligada, dormindo ou sem Wi-Fi)');
+      if (Date.now() - connectedAt > 90_000) throw new Error('conectado à nuvem, mas a impressora não mandou nenhum relatório');
+    }
+    const step = { tls: 'abrindo a conexão com a nuvem', auth: 'fazendo login na nuvem', subscribed: 'conectado, esperando a impressora responder' }[phase] || 'conectando';
+    return { configured: true, waiting: true, step, ...snapshot(dev) };
   }
   return { configured: true, ...snapshot(dev) };
 }

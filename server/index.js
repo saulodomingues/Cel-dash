@@ -242,6 +242,7 @@ async function api(req, res, url) {
     saveSecrets(s);
     return send(res, 200, { secrets: secretsStatus() });
   }
+  if (p === '/api/admin/status' && m === 'GET') return send(res, 200, { status: scheduler.state, secrets: secretsStatus() });
   if (p.startsWith('/api/admin/collect/') && m === 'POST') {
     if (p.endsWith('/system')) (await import('../widgets/system/collector.js')).retryApi();
     const st = await scheduler.refresh(p.split('/').pop());

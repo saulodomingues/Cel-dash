@@ -67,6 +67,9 @@ export class Mqtt extends EventEmitter {
         const qos = (p.flags >> 1) & 3;
         if (qos > 0) { const id = p.body.readUInt16BE(off); off += 2; this.sock.write(Buffer.from([0x40, 2, id >> 8, id & 0xff])); }
         this.emit('message', topic, p.body.subarray(off));
+      } else if (p.type === 9) { // SUBACK: 0x80 = assinatura recusada
+        if (p.body[2] === 0x80) this.emit('error', new Error('a nuvem recusou a assinatura do relatório da impressora'));
+        else this.emit('subscribed');
       }
     }
   }

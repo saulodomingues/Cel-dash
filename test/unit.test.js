@@ -317,7 +317,10 @@ test('impressora: cliente MQTT conversa com um broker de teste (TLS) e junta os 
       for (const p of r.packets) {
         if (p.type === 1) { got.user = p.body.subarray(p.body.length - 30).toString(); s.write(Buffer.from([0x20, 2, 0, 0])); }
         if (p.type === 8) {
-          got.topic = p.body.subarray(4, 4 + p.body.readUInt16BE(2)).toString();
+          const topic = p.body.subarray(4, 4 + p.body.readUInt16BE(2)).toString();
+          s.write(Buffer.from([0x90, 3, p.body[0], p.body[1], topic === 'device/X/report' ? 0 : 0x80])); // SUBACK
+          if (topic !== 'device/X/report') continue;
+          got.topic = topic;
           const send = (obj, qos1) => {
             const t = Buffer.from('device/X/report'), pl = Buffer.from(JSON.stringify(obj));
             const tl = Buffer.from([0, t.length]), id = qos1 ? Buffer.from([0, 7]) : Buffer.alloc(0);
@@ -336,9 +339,17 @@ test('impressora: cliente MQTT conversa com um broker de teste (TLS) e junta os 
   const m = new Mqtt({ host: 'localhost', port: server.address().port, clientId: 'teste', username: 'u_1', password: 'tok', rejectUnauthorized: false });
   m.on('connect', () => m.subscribe('device/X/report'));
   m.on('message', (_t, pl) => pc.applyReport(JSON.parse(pl)));
+  m.on('subscribed', () => { got.subscribed = true; });
   m.connect();
   await new Promise((r) => setTimeout(r, 800));
-  m.end(); server.close();
+  m.end();
+  // assinatura recusada vira erro legível
+  const bad = new Mqtt({ host: 'localhost', port: server.address().port, clientId: 't2', username: 'u_1', password: 'tok', rejectUnauthorized: false });
+  bad.on('connect', () => bad.subscribe('device/OUTRA/report'));
+  const err = await new Promise((r) => { bad.on('error', (e) => r(e.message)); bad.connect(); });
+  bad.end(); server.close();
+  assert.ok(got.subscribed, 'recebe SUBACK');
+  assert.match(err, /recusou a assinatura/);
   assert.equal(got.topic, 'device/X/report');
   assert.ok(got.puback, 'confirma mensagens QoS 1');
   const snap = pc.snapshot({ name: 'A1', model: 'A1' });

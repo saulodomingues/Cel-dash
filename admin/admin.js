@@ -205,20 +205,32 @@ ${items.map((i) => `<option value="${esc(i.file)}" ${S.config.gif.full === i.fil
 // ---------- impressora 3D (Bambu, nuvem) ----------
 let bambuStep = null; // null | 'code'
 let bambuDevices = null;
-function printerSection() {
+function printerStatus() {
   const b = S.secrets.bambu, c = S.config.printer;
   const st = S.status.printer || {};
   const d = st.data || {};
-  const status = !b ? '<span class="dot" style="background:var(--muted)"></span> Conta Bambu não conectada'
+  return !b ? '<span class="dot" style="background:var(--muted)"></span> Conta Bambu não conectada'
     : st.error ? `<span class="dot" style="background:var(--amber)"></span> Conectada, mas sem dados: <span class="err">${esc(st.error)}</span>`
-    : d.waiting ? '<span class="dot" style="background:var(--amber)"></span> Conectando à impressora…'
+    : d.waiting ? `<span class="dot" style="background:var(--amber)"></span> Conectando à impressora… <span class="muted">(${esc(d.step || 'aguarde')})</span>`
     : d.configured ? `<span class="dot" style="background:var(--green)"></span> ${esc(c.deviceName || c.device)} · ${esc(d.state || 'sem estado')}${typeof d.percent === 'number' ? ` · ${d.percent}%` : ''}`
     : '<span class="dot" style="background:var(--muted)"></span> Escolha a impressora abaixo';
+}
+// Enquanto a conexão com a impressora não se resolve, atualiza só a linha de status a cada 5 s.
+setInterval(async () => {
+  const el = document.getElementById('printerStatus');
+  if (!el || !S?.secrets?.bambu || document.hidden) return;
+  const d = S.status.printer?.data;
+  if (!(d?.waiting || S.status.printer?.error)) return;
+  try { const r = await call('GET', '/api/admin/status'); S.status = r.status; el.innerHTML = printerStatus(); } catch { /* sessão expirou etc. */ }
+}, 5000);
+function printerSection() {
+  const b = S.secrets.bambu, c = S.config.printer;
+  const status = printerStatus();
   const devs = bambuDevices || (c.device ? [{ id: c.device, name: c.deviceName, model: c.deviceModel }] : []);
   return `
 <section class="card"><h2>Impressora 3D (Bambu Lab)</h2>
 <p class="muted">Pela nuvem da Bambu, a mesma do app Bambu Handy: funciona com a impressora em outra rede e no modo normal. A senha não fica guardada, só o acesso (token). Acesso não oficial: se a Bambu mudar algo, a tela mostra "sem dados".</p>
-<p style="margin-bottom:12px">${status}</p>
+<p id="printerStatus" style="margin-bottom:12px">${status}</p>
 ${b ? `<div class="row"><span class="muted" style="flex:1 1 200px">Conta: ${esc(b.email || '—')}</span><button id="bambuLogout">Desconectar</button></div>
 <div class="grid" style="margin-top:12px">
 <label>Impressora<select id="bambuDevice">${devs.map((x) => `<option value="${esc(x.id)}" ${x.id === c.device ? 'selected' : ''}>${esc(x.name || x.id)}${x.model ? ` (${esc(x.model)})` : ''}</option>`).join('') || '<option value="">nenhuma encontrada</option>'}</select></label>
