@@ -376,3 +376,14 @@ test('tempo: localização do celular (bairro, distância, sem auto usa a cidade
   assert.equal(r2.source, 'config');
   assert.ok(loc.status.error);
 });
+
+test('tempo: "agora" com chuva só se estiver chovendo (senão, pela nuvem)', async () => {
+  const { nowCode } = await import('../widgets/weather/collector.js');
+  assert.equal(nowCode(95, { rainingNow: false, precip: 0, cloud: 10 }), 0);   // trovoada do modelo, céu limpo
+  assert.equal(nowCode(61, { rainingNow: false, precip: 0, cloud: 45 }), 2);
+  assert.equal(nowCode(63, { rainingNow: false, precip: 0, cloud: 90 }), 3);
+  assert.equal(nowCode(63, { rainingNow: true, precip: 0, cloud: 90 }), 63);   // chovendo: mantém
+  assert.equal(nowCode(63, { rainingNow: false, precip: 0.4, cloud: 90 }), 63); // chuva medida agora: mantém
+  assert.equal(nowCode(63, { rainingNow: null, precip: 0, cloud: 90 }), 63);   // sem previsão de 15 min: mantém
+  assert.equal(nowCode(2, { rainingNow: false, precip: 0, cloud: 90 }), 2);    // não era chuva: não mexe
+});

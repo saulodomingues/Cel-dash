@@ -1,4 +1,4 @@
-import { nowcast } from './air.shared.js';
+import { nowcast, rainingNow } from './air.shared.js';
 import * as location from './location.js';
 // Tempo: Open-Meteo, gratuito e sem chave.
 export const id = 'weather';
@@ -22,6 +22,16 @@ const describe = (code, isDay = true) => {
   const w = WMO[code] || ['—', 'cloud', 'cloud'];
   return { text: w[0], icon: isDay ? w[1] : w[2] };
 };
+
+// "Agora" com chuva/trovoada só se estiver chovendo de fato: o código do modelo marca pancada
+// para a região inteira. Se a previsão de 15 min e a chuva estimada do momento dizem seco,
+// o ícone e o texto vêm da cobertura de nuvens.
+export function nowCode(code, { rainingNow, precip, cloud }) {
+  const wet = code >= 51;
+  if (!wet || rainingNow !== false || (typeof precip === 'number' && precip >= 0.1)) return code;
+  if (typeof cloud !== 'number') return 3;
+  return cloud <= 20 ? 0 : cloud <= 60 ? 2 : 3;
+}
 
 // O Open-Meteo devolve horas locais da cidade ("2026-11-25T03:00"); o S20 está no mesmo fuso.
 const ts = (s) => new Date(s).getTime();
@@ -61,6 +71,7 @@ export function normalize(j, city, now = Date.now()) {
   return {
     city: city.name,
     nowcast: nowcast(slots, now),
+    rainingNow: rainingNow(slots, now), // pela previsão de 15 min; o % da hora é só chance
     today: {
       rainMax: pick(d.precipitation_probability_max),
       rainPeakAt: left.length && (h.precipitation_probability?.[peak] ?? 0) > 0 ? times[peak] : null,
@@ -72,7 +83,8 @@ export function normalize(j, city, now = Date.now()) {
       temp: c.temperature_2m, feels: c.apparent_temperature, wind: c.wind_speed_10m,
       windDir: typeof c.wind_direction_10m === 'number' ? c.wind_direction_10m : null,
       humidity: typeof c.relative_humidity_2m === 'number' ? c.relative_humidity_2m : null,
-      rain: hours[0]?.rain ?? null, ...describe(c.weather_code, c.is_day !== 0),
+      rain: hours[0]?.rain ?? null,
+      ...describe(nowCode(c.weather_code, { rainingNow: rainingNow(slots, now), precip: c.precipitation, cloud: c.cloud_cover }), c.is_day !== 0),
     },
     hours, days, week,
     sun: { rises: d.sunrise.map(ts), sets: d.sunset.map(ts) },
@@ -84,7 +96,7 @@ export async function collect({ config }) {
   const lat = loc.lat.toFixed(4), lon = loc.lon.toFixed(4);
   const url = 'https://api.open-meteo.com/v1/forecast' +
     `?latitude=${lat}&longitude=${lon}&timezone=auto&forecast_days=7&wind_speed_unit=kmh` +
-    '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,is_day,relative_humidity_2m' +
+    '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,is_day,relative_humidity_2m,precipitation,cloud_cover' +
     '&hourly=temperature_2m,precipitation_probability' +
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,precipitation_sum,uv_index_max' +
     '&minutely_15=precipitation&forecast_minutely_15=12';
@@ -114,8 +126,10 @@ export function demo({ config }) {
   return {
     city: config.city.name,
     district: config.city.auto ? 'Barra Funda' : config.city.district || '',
-    current: { temp: 21, feels: 22, wind: 12, windDir: 45, rain: 82, humidity: 78, text: 'Chuva fraca', icon: 'rain' },
+    // o modelo diz "chuva fraca" (61), mas a previsão de 15 min diz seco: aparece pela nuvem (45%)
+    current: { temp: 21, feels: 22, wind: 12, windDir: 45, rain: 82, humidity: 78, ...describe(nowCode(61, { rainingNow: false, precip: 0, cloud: 45 })) },
     nowcast: { kind: 'starts', at: Date.now() + 30 * 60_000 },
+    rainingNow: false,
     air: { aqi: 38, pm25: 9.2 },
     today: { rainMax: 80, rainPeak: 70, rainPeakAt: hour + 2 * 3600_000, rainMm: 6.4, uvMax: 7.2 },
     hours: temps.map((temp, i) => ({ t: hour + i * 3600_000, temp, rain: rain[i] })),

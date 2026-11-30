@@ -96,13 +96,18 @@ export function chart24(w, opts = {}) {
   const txt = (px, py, s, fill, font, size) => `<text x="${px.toFixed(1)}" y="${py.toFixed(1)}" text-anchor="middle" fill="${fill}" font-family="${font}" font-size="${size}">${s}</text>`;
   let marks = '', labels = '', bars = '';
   hs.forEach((h, i) => {
-    const r = Math.max(0, Math.min(100, h.rain || 0));
+    // "agora": chovendo ou não pela previsão de 15 min (o % da hora é só chance e engana)
+    const nowDry = opts.rainLegend && i === 0 && d.rainingNow === false;
+    const r = nowDry ? 0 : Math.max(0, Math.min(100, h.rain || 0));
     const bh = Math.max(1.3, (r / 100) * BAR);
     bars += `<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${(BARS_Y - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="#8AB4F8" fill-opacity="${(0.25 + 0.006 * r).toFixed(2)}"/>`;
     if (i % 3 !== 0) return;
     marks += txt(x(i), y(h.temp) - 9, deg(h.temp), '#E8EAED', "'Space Grotesk', sans-serif", k < 0.9 ? 12 : 13) +
       `<circle cx="${x(i).toFixed(1)}" cy="${y(h.temp).toFixed(1)}" r="2.5" fill="#000000" stroke="#F5A524" stroke-width="1.5"/>`;
-    if (opts.rainLegend) labels += txt(x(i), PCT_Y, `${Math.round(r)}%`, r >= 10 ? '#8AB4F8' : '#4A5060', 'Inter, sans-serif', 9);
+    if (opts.rainLegend) {
+      const nowTxt = i === 0 && typeof d.rainingNow === 'boolean' ? (d.rainingNow ? 'chovendo' : 'seco') : null;
+      labels += txt(x(i), PCT_Y, nowTxt || `${Math.round(r)}%`, nowTxt ? (d.rainingNow ? '#8AB4F8' : '#9AA0A6') : r >= 10 ? '#8AB4F8' : '#4A5060', 'Inter, sans-serif', 9);
+    }
     labels += txt(x(i), LAB_Y, i === 0 ? 'agora' : `${pad(new Date(h.t).getHours())}h`, '#9AA0A6', 'Inter, sans-serif', k < 0.9 ? 10.5 : 11);
   });
   return `

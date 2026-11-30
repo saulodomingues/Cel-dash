@@ -24,6 +24,12 @@ export function nowcast(slots, now) {
   return { kind: raining ? 'stops' : 'starts', at: next[change].t };
 }
 
+// Chovendo agora pela previsão de 15 em 15 min: true/false, ou null sem dado.
+export function rainingNow(slots, now) {
+  const cur = slots.find((s) => s.t <= now && s.t + 15 * 60_000 > now) || slots.find((s) => s.t + 15 * 60_000 > now);
+  return cur ? (cur.mm ?? 0) > 0.1 : null;
+}
+
 // Texto do aviso: "chuva começa em ~30 min" / "chuva para em ~20 min" (null se já passou)
 export function nowcastText(nc, now, short = false) {
   if (!nc) return null;
