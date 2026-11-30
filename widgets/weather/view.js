@@ -72,14 +72,22 @@ export function chart24(w, opts = {}) {
   const city = d?.city && !opts.noCity ? ` · ${esc(d.city)}` : '';
   const alert = opts.alert ? nowcastText(d?.nowcast, opts.now || Date.now()) : null;
   if (alert) opts = { ...opts, right: `<span style="display: inline-flex; align-items: center; gap: 6px; color: #8AB4F8; font-size: 12px; letter-spacing: 0">☂ ${esc(alert)}</span>` };
-  const head = (right) => opts.title === false ? '' : `<div style="display: flex; justify-content: space-between; ${LABEL}${opts.pad === false ? '' : '; padding: 0 12px'}"><span>Próximas 24 h${city}</span><span>${right}</span></div>`;
+  // legenda fixa: sem ela, as barras não dizem o que são (o lado direito vira o alerta de chuva)
+  const legend = opts.rainLegend ? ' <span style="color: #8AB4F8">· barras azuis = chance de chuva</span>' : '';
+  const head = (right) => opts.title === false ? '' : `<div style="display: flex; justify-content: space-between; ${LABEL}${opts.pad === false ? '' : '; padding: 0 12px'}"><span>Próximas 24 h${city}${legend}</span><span>${right}</span></div>`;
   if (!d || d.hours.length < 2) return `${head('')}${noData(why(w))}`;
   const hs = d.hours;
   const temps = hs.map((h) => h.temp);
   const max = Math.max(...temps), min = Math.min(...temps);
   // proporções da tela original (180 de altura): rótulos de cima, curva, barras e horas embaixo
   const k = H / 180;
-  const X0 = 14 + (W > 600 ? 10 : 0), X1 = W - X0, YT = Math.max(28 * k, 22), YB = 108 * k, BASE = 118 * k, BAR = 26 * k, BARS_Y = 148 * k, LAB_Y = H - 12 * k;
+  const X0 = 14 + (W > 600 ? 10 : 0), X1 = W - X0; let YT = Math.max(28 * k, 22), YB = 108 * k, BASE = 118 * k, BAR = 26 * k, BARS_Y = 148 * k, LAB_Y = H - 12 * k;
+  // com rainLegend: barras, % de chuva embaixo de cada barra marcada e a hora embaixo do %
+  let PCT_Y = 0;
+  if (opts.rainLegend) {
+    LAB_Y = H - 2; PCT_Y = H - 14; BARS_Y = H - 26;
+    BASE = BARS_Y - BAR - 2; YB = BASE - 6;
+  }
   const x = (i) => X0 + ((X1 - X0) * i) / (hs.length - 1);
   const y = (t) => (max === min ? (YT + YB) / 2 : YB - ((t - min) / (max - min)) * (YB - YT));
   const pts = hs.map((h, i) => [x(i), y(h.temp)]);
@@ -94,10 +102,11 @@ export function chart24(w, opts = {}) {
     if (i % 3 !== 0) return;
     marks += txt(x(i), y(h.temp) - 9, deg(h.temp), '#E8EAED', "'Space Grotesk', sans-serif", k < 0.9 ? 12 : 13) +
       `<circle cx="${x(i).toFixed(1)}" cy="${y(h.temp).toFixed(1)}" r="2.5" fill="#000000" stroke="#F5A524" stroke-width="1.5"/>`;
+    if (opts.rainLegend) labels += txt(x(i), PCT_Y, `${Math.round(r)}%`, r >= 10 ? '#8AB4F8' : '#4A5060', 'Inter, sans-serif', 9);
     labels += txt(x(i), LAB_Y, i === 0 ? 'agora' : `${pad(new Date(h.t).getHours())}h`, '#9AA0A6', 'Inter, sans-serif', k < 0.9 ? 10.5 : 11);
   });
   return `
-${head(opts.right ?? `máx ${deg(max)} · mín ${deg(min)} · chuva em azul`)}
+${head(opts.right ?? (opts.rainLegend ? `máx ${deg(max)} · mín ${deg(min)}` : `máx ${deg(max)} · mín ${deg(min)} · chuva em azul`))}
 <svg role="img" aria-label="Temperatura e chance de chuva nas próximas 24 horas" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
 <path d="${line} L${X1.toFixed(1)} ${BASE.toFixed(1)} L${X0.toFixed(1)} ${BASE.toFixed(1)} Z" fill="#F5A524" fill-opacity="0.07"/>
 <path d="${line}" fill="none" stroke="#F5A524" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
