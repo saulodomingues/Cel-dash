@@ -17,19 +17,23 @@ function run(args, timeout) {
   });
 }
 
-// Posição atual { lat, lon, accuracy } ou null (com status.error explicando).
-export async function position() {
-  if (Date.now() < pausedUntil) return null;
-  // primeiro uma leitura nova pela rede; se demorar, a última conhecida pelo Android
-  let { err, j } = await run(['-p', 'network', '-r', 'once'], 30_000);
+// Posição atual { lat, lon, accuracy } ou null (com status.error explicando; status.off quando a
+// Localização do celular parece desligada: a leitura nova nunca chega e não há última posição).
+export async function position(force = false) {
+  if (!force && Date.now() < pausedUntil) return null;
+  const once = await run(['-p', 'network', '-r', 'once'], 30_000);
+  let { err, j } = once;
   if (err || !j || j.API_ERROR || typeof j.latitude !== 'number') ({ err, j } = await run(['-p', 'network', '-r', 'last'], 10_000));
   if (err || !j || j.API_ERROR || typeof j.latitude !== 'number') {
     pausedUntil = Date.now() + 10 * 60_000;
-    status.error = err?.code === 'ENOENT' ? 'Termux:API não instalado (ou o painel não está rodando no celular)'
-      : j?.API_ERROR || (err?.killed ? 'o Android não devolveu a localização a tempo' : 'sem permissão de Localização para o Termux:API');
+    status.off = false;
+    if (err?.code === 'ENOENT') status.error = 'Termux:API não instalado (ou o painel não está rodando no celular)';
+    else if (j?.API_ERROR) status.error = j.API_ERROR;
+    else if (once.err?.killed) { status.off = true; status.error = 'a Localização do celular parece desligada (puxe a barra de notificações e ligue "Localização")'; }
+    else status.error = 'sem permissão de Localização para o Termux:API, ou a Localização do celular está desligada';
     return null;
   }
-  status.error = null; status.at = Date.now(); status.accuracy = typeof j.accuracy === 'number' ? Math.round(j.accuracy) : null;
+  status.error = null; status.off = false; status.at = Date.now(); status.accuracy = typeof j.accuracy === 'number' ? Math.round(j.accuracy) : null;
   return { lat: j.latitude, lon: j.longitude, accuracy: status.accuracy };
 }
 

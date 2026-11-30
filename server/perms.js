@@ -65,19 +65,17 @@ export const CHECKS = {
     const r = await run('termux-wifi-connectioninfo');
     const f = apiFail(r); if (f) return { ...f, hint: f.hint || LOC_HINT };
     const j = r.json || {};
-    if (!j.ssid || /unknown/i.test(j.ssid)) return { ok: false, detail: `conectado, mas o Android escondeu o nome da rede (sinal ${j.rssi} dBm)`, hint: `O nome do Wi-Fi precisa da Localização. ${LOC_HINT}` };
+    if (!j.ssid || /unknown/i.test(j.ssid)) return { ok: false, off: true, detail: `conectado, mas o Android escondeu o nome da rede (sinal ${j.rssi} dBm)`, hint: `O nome do Wi-Fi precisa da Localização ligada no celular e permitida para o Termux:API. ${LOC_HINT}` };
     return { ok: true, detail: `${j.ssid} · sinal ${j.rssi} dBm` };
   },
   location: async () => {
-    let r = await run('termux-location', ['-p', 'network', '-r', 'once'], 30_000);
-    if (apiFail(r) || typeof r.json?.latitude !== 'number') r = await run('termux-location', ['-p', 'network', '-r', 'last'], 10_000);
-    const f = apiFail(r); if (f) return { ...f, hint: f.hint || LOC_HINT };
-    if (typeof r.json?.latitude !== 'number') return { ok: false, detail: 'o Android não devolveu a posição', hint: LOC_HINT };
     const loc = await import('../widgets/weather/location.js');
+    const pos = await loc.position(true);
+    if (!pos) return { ok: false, off: loc.status.off, detail: loc.status.error, hint: loc.status.off ? 'Toque em "Ligar Localização" para abrir a tela no celular.' : LOC_HINT };
     loc.retry();
-    const p = await loc.name({ lat: r.json.latitude, lon: r.json.longitude });
+    const p = await loc.name(pos);
     const where = p ? [p.city, p.district].filter(Boolean).join(' – ') : 'posição lida (nome do bairro indisponível)';
-    return { ok: true, detail: `${where} · precisão ~${Math.round(r.json.accuracy || 0)} m` };
+    return { ok: true, detail: `${where} · precisão ~${pos.accuracy ?? '?'} m` };
   },
   brightness: async () => {
     if (!display.inTermux()) return { ok: false, detail: 'o servidor não está rodando no Termux' };
@@ -103,6 +101,7 @@ const OPEN = {
   boot: ['android.settings.APPLICATION_DETAILS_SETTINGS', 'package:com.termux.boot'],
   batteryopt: ['android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS', null],
   overlay: ['android.settings.action.MANAGE_OVERLAY_PERMISSION', 'package:com.termux'],
+  gps: ['android.settings.LOCATION_SOURCE_SETTINGS', null],
 };
 const OPEN_MSG = {
   battery: 'Abri as informações do Termux:API no celular: Permissões → libere o que estiver negado.',
@@ -111,6 +110,7 @@ const OPEN_MSG = {
   brightness: 'Abri "Alterar configurações do sistema" do Termux:API no celular: ligue a chave.',
   boot: 'Abri as informações do Termux:Boot no celular. Se não abriu, ele não está instalado (F-Droid).',
   batteryopt: 'Pedi para o Termux ficar fora da otimização de bateria: confirme no celular; na lista, Termux → Não otimizar.',
+  gps: 'Abri a tela de Localização no celular: ligue a chave e toque em Testar de novo.',
   overlay: 'Abri "Aparecer sobre outros apps" do Termux no celular: ligue a chave. Depois os outros botões "Pedir" passam a abrir as telas.',
 };
 

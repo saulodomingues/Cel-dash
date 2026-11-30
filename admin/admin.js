@@ -220,7 +220,7 @@ function permRow([id, name, what, noTest]) {
   const res = !r ? `<span class="muted">${noTest ? 'sem teste automático: toque em "Pedir" para abrir no celular' : 'não testado'}</span>`
     : r.testing ? `<span class="muted">${r.testing === 'request' ? 'abrindo no celular…' : 'testando…'}</span>`
     : `${esc(r.detail || '')}${r.ask ? ` <button data-bright="1" style="min-height:0;padding:3px 10px">Sim</button> <button data-bright="0" style="min-height:0;padding:3px 10px">Não</button>` : ''}${r.hint && r.ok !== true && !r.ask ? `<br><span class="muted">${esc(r.hint)}</span>` : ''}`;
-  return `<span class="dot" style="background:${dot}"></span><div><b>${esc(name)}</b> <span class="muted">· ${esc(what)}</span><div style="font-size:12px;margin-top:2px">${res}</div></div><div style="display:flex;gap:6px">${!noTest ? `<button data-perm="${id}" ${r?.testing ? 'disabled' : ''}>Testar</button>` : ''}${noTest || r?.ok === false || r?.ok === null ? `<button data-permreq="${id}" ${r?.testing ? 'disabled' : ''}>Pedir</button>` : ''}</div>`;
+  return `<span class="dot" style="background:${dot}"></span><div><b>${esc(name)}</b> <span class="muted">· ${esc(what)}</span><div style="font-size:12px;margin-top:2px">${res}</div></div><div style="display:flex;gap:6px">${!noTest ? `<button data-perm="${id}" ${r?.testing ? 'disabled' : ''}>Testar</button>` : ''}${r?.off ? `<button data-permreq="gps" ${r?.testing ? 'disabled' : ''}>Ligar Localização</button>` : ''}${noTest || r?.ok === false || r?.ok === null ? `<button data-permreq="${id}" ${r?.testing ? 'disabled' : ''}>Pedir</button>` : ''}</div>`;
 }
 function permSection() {
   return `<section class="card" id="perms"><h2>Permissões do celular</h2>
@@ -231,9 +231,10 @@ function permSection() {
 </section>`;
 }
 async function runPerm(id, req = false) {
-  permResults[id] = { testing: req ? 'request' : true };
+  permResults[id === 'gps' ? 'location' : id] = { testing: req ? 'request' : true };
   document.getElementById('perms').outerHTML = permSection(); bindPerms();
   try { permResults[id] = await call('POST', `/api/admin/perm/${id}${req ? '/request' : ''}`); } catch (e) { permResults[id] = { ok: false, detail: e.message }; }
+  if (id === 'gps') { permResults.location = { ...permResults.gps }; delete permResults.gps; }
   document.getElementById('perms').outerHTML = permSection(); bindPerms();
 }
 function bindPerms() {
