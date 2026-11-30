@@ -15,7 +15,8 @@ const SECRETS_FILE = path.join(DATA_DIR, 'secrets.json');
 
 export const DEFAULTS = {
   port: 8080,
-  city: { name: 'São Paulo', lat: -23.5475, lon: -46.6361 },
+  // auto: posição do celular (Termux:API) a cada coleta; district: bairro escrito à mão
+  city: { name: 'São Paulo', lat: -23.5475, lon: -46.6361, auto: false, district: '' },
   screens: [
     // seconds: quanto tempo a tela fica (null = o geral, rotation.intervalSec); auto (só manchetes):
     // fica o tempo de mostrar todas as manchetes uma vez
@@ -139,6 +140,8 @@ function sanitize(c) {
   c.port = clamp(Math.round(c.port), 1024, 65535);
   c.city.lat = clamp(c.city.lat, -90, 90);
   c.city.lon = clamp(c.city.lon, -180, 180);
+  c.city.auto = c.city.auto === true;
+  c.city.district = String(c.city.district || '').trim().slice(0, 40);
   c.rotation.intervalSec = clamp(Math.round(c.rotation.intervalSec), 20, 3600);
   c.pixelShift.intervalSec = clamp(Math.round(c.pixelShift.intervalSec), 10, 3600);
   c.pixelShift.maxPx = clamp(Math.round(c.pixelShift.maxPx), 0, 8);

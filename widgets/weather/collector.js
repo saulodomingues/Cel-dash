@@ -1,4 +1,5 @@
 import { nowcast } from './air.shared.js';
+import * as location from './location.js';
 // Tempo: Open-Meteo, gratuito e sem chave.
 export const id = 'weather';
 export const intervalMs = (cfg) => cfg.weather.intervalMin * 60_000;
@@ -79,7 +80,8 @@ export function normalize(j, city, now = Date.now()) {
 }
 
 export async function collect({ config }) {
-  const { lat, lon } = config.city;
+  const loc = await location.resolve(config.city);
+  const lat = loc.lat.toFixed(4), lon = loc.lon.toFixed(4);
   const url = 'https://api.open-meteo.com/v1/forecast' +
     `?latitude=${lat}&longitude=${lon}&timezone=auto&forecast_days=7&wind_speed_unit=kmh` +
     '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,is_day,relative_humidity_2m' +
@@ -93,8 +95,10 @@ export async function collect({ config }) {
     fetch(airUrl, { signal: AbortSignal.timeout(15_000) }).then((x) => (x.ok ? x.json() : null)).catch(() => null),
   ]);
   if (!r.ok) throw new Error(`Open-Meteo respondeu ${r.status}`);
-  const out = normalize(await r.json(), config.city);
+  const out = normalize(await r.json(), { name: loc.name });
   out.air = parseAir(air);
+  out.district = loc.district;
+  out.location = { source: loc.source, accuracy: loc.accuracy ?? null, error: config.city.auto ? location.status.error : null };
   return out;
 }
 
@@ -109,6 +113,7 @@ export function demo({ config }) {
   const fc = [[27, 18, 2], [29, 19, 0], [24, 17, 61], [26, 18, 3], [28, 19, 1]];
   return {
     city: config.city.name,
+    district: config.city.auto ? 'Barra Funda' : config.city.district || '',
     current: { temp: 21, feels: 22, wind: 12, windDir: 45, rain: 82, humidity: 78, text: 'Chuva fraca', icon: 'rain' },
     nowcast: { kind: 'starts', at: Date.now() + 30 * 60_000 },
     air: { aqi: 38, pm25: 9.2 },

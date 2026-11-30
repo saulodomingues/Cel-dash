@@ -150,10 +150,11 @@ export function nowBlock(w, now) {
   const today = d?.week?.[0];
   const rise = d?.sun?.rises.find((t) => new Date(t).toDateString() === new Date(now).toDateString());
   const set = d?.sun?.sets.find((t) => new Date(t).toDateString() === new Date(now).toDateString());
-  const city = d?.city ? ` · ${esc(d.city)}` : '';
-  if (!c) return `<div style="${LABEL}">Agora${city}</div>${noData(why(w))}`;
+  const city = d?.city ? ` · ${esc(d.city)}${d.district ? ` – ${esc(d.district)}` : ''}` : '';
+  const head = `<div style="${LABEL}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Agora${city}</div>`;
+  if (!c) return `${head}${noData(why(w))}`;
   return `
-<div style="${LABEL}">Agora${city}</div>
+${head}
 <div style="display: flex; align-items: center; gap: 10px">${icon(c.icon, 44)}<div style="${SG}; font-size: 54px; line-height: 1; font-weight: 500">${deg(c.temp)}</div></div>
 <div style="font-size: 13px; color: #C4C7CC; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.text)} · sensação ${deg(c.feels)}</div>
 <div style="font-size: 11px; color: #9AA0A6; white-space: nowrap">${today ? `máx ${deg(today.max)} · mín ${deg(today.min)}` : ''}${rise && set ? ` · ☀ ${hm(rise)}–${hm(set)}` : ''}</div>`;

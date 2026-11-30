@@ -362,3 +362,17 @@ test('impressora: cliente MQTT conversa com um broker de teste (TLS) e junta os 
   assert.equal(printerActive({ configured: true, ...fin }, fin.doneAt + 16 * 60_000), false); // depois de 15 min sai
   assert.equal(printerActive({ configured: true, state: 'IDLE' }), false);
 });
+
+test('tempo: localização do celular (bairro, distância, sem auto usa a cidade)', async () => {
+  const loc = await import('../widgets/weather/location.js');
+  assert.deepEqual(loc.placeFrom({ suburb: 'Barra Funda', city: 'São Paulo' }), { city: 'São Paulo', district: 'Barra Funda' });
+  assert.deepEqual(loc.placeFrom({ town: 'Cotia' }), { city: 'Cotia', district: '' });
+  const d = loc.meters({ lat: -23.5475, lon: -46.6361 }, { lat: -23.5255, lon: -46.6672 });
+  assert.ok(d > 3500 && d < 4500, String(d));
+  const r = await loc.resolve({ name: 'São Paulo', lat: -23.5, lon: -46.6, auto: false, district: 'Barra Funda' });
+  assert.deepEqual(r, { lat: -23.5, lon: -46.6, name: 'São Paulo', district: 'Barra Funda', source: 'config' });
+  // auto sem Termux:API: cai na cidade configurada e explica
+  const r2 = await loc.resolve({ name: 'São Paulo', lat: -23.5, lon: -46.6, auto: true, district: '' });
+  assert.equal(r2.source, 'config');
+  assert.ok(loc.status.error);
+});

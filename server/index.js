@@ -189,7 +189,7 @@ async function api(req, res, url) {
     const after = setConfig(await readBody(req));
     broadcast('config', publicConfig());
     display.apply(true);
-    if (JSON.stringify(before.city) !== JSON.stringify(after.city)) scheduler.refresh('weather');
+    if (JSON.stringify(before.city) !== JSON.stringify(after.city)) { (await import('../widgets/weather/location.js')).retry(); scheduler.refresh('weather'); }
     if (JSON.stringify(before.claude) !== JSON.stringify(after.claude)) scheduler.refresh('claude');
     if (JSON.stringify(before.system) !== JSON.stringify(after.system)) scheduler.refresh('system');
     if (before.tela1.clockExtra !== after.tela1.clockExtra || JSON.stringify(before.quotes) !== JSON.stringify(after.quotes)) scheduler.refresh('quotes');
@@ -245,6 +245,7 @@ async function api(req, res, url) {
   if (p === '/api/admin/status' && m === 'GET') return send(res, 200, { status: scheduler.state, secrets: secretsStatus() });
   if (p.startsWith('/api/admin/collect/') && m === 'POST') {
     if (p.endsWith('/system')) (await import('../widgets/system/collector.js')).retryApi();
+    if (p.endsWith('/weather')) (await import('../widgets/weather/location.js')).retry();
     const st = await scheduler.refresh(p.split('/').pop());
     return send(res, 200, st);
   }

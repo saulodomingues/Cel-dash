@@ -202,6 +202,15 @@ ${items.map((i) => `<option value="${esc(i.file)}" ${S.config.gif.full === i.fil
 </section>`;
 }
 
+function locStatus() {
+  const d = S.status.weather?.data;
+  if (!S.config.city.auto) return '';
+  const l = d?.location;
+  if (!l) return '<span class="dot" style="background:var(--muted)"></span> Salve para ler a localização.';
+  if (l.source === 'phone') return `<span class="dot" style="background:var(--green)"></span> Pelo celular: ${esc(d.city)}${d.district ? ` – ${esc(d.district)}` : ''}${l.accuracy ? ` <span class="muted">(precisão ~${l.accuracy} m)</span>` : ''}`;
+  return `<span class="dot" style="background:var(--amber)"></span> Usando a cidade configurada: <span class="err">${esc(l.error || 'localização indisponível')}</span>`;
+}
+
 // ---------- impressora 3D (Bambu, nuvem) ----------
 let bambuStep = null; // null | 'code'
 let bambuDevices = null;
@@ -406,7 +415,12 @@ ${printerSection()}
 <section class="card"><h2>Estado da coleta</h2><p class="muted">Se uma fonte falha, o painel mantém o último dado e segue funcionando.</p>
 <div class="status">${statusRows()}</div></section>
 
-<section class="card"><h2>Cidade do tempo</h2><p class="muted">Atual: ${esc(S.config.city.name)} (${S.config.city.lat.toFixed(3)}, ${S.config.city.lon.toFixed(3)}). Fonte: Open-Meteo.</p>
+<section class="card"><h2>Cidade do tempo</h2><p class="muted">Configurada: ${esc(S.config.city.name)} (${S.config.city.lat.toFixed(3)}, ${S.config.city.lon.toFixed(3)}). Fonte: Open-Meteo.</p>
+<div class="grid" style="margin:8px 0 12px">
+${field('city.auto', 'Usar a localização do celular (bairro pelo OpenStreetMap)', 'checkbox')}
+${field('city.district', 'Bairro (sem a localização do celular)', 'text', 'maxlength="40" placeholder="ex.: Barra Funda"')}
+</div>
+<p style="margin-bottom:12px">${locStatus()}</p>
 <form id="geo" class="row"><label>Buscar cidade<input type="text" id="geoq" placeholder="ex.: Campinas" autocomplete="off"></label><button>Buscar</button></form>
 <div class="results" id="georesults"></div>
 <div class="grid" style="margin-top:12px">${field('weather.intervalMin', 'Coletar a cada (min)', 'number', 'min="5" max="180"')}</div></section>
