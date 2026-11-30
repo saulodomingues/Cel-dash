@@ -21,6 +21,12 @@ export function icon(name, size = 44) {
   return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 }
 
+// Sensação ao lado da temperatura grande: traço fino, "sensação" pequeno e o número embaixo,
+// assentado na mesma linha de base da temperatura (telas 1 e 2).
+function feelsBlock(feels, size) {
+  return `<div style="align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 3px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px"><span style="font-size: 10px; color: #9AA0A6; line-height: 1.2">sensação</span><span style="${SG}; font-size: ${size}px; color: #C4C7CC; line-height: 1">${deg(feels)}</span></div>`;
+}
+
 // Tela 1: atual + 5 dias.
 export function weatherCard(w, now, chip = '#14161A', compact = false) {
   const d = w?.data;
@@ -33,13 +39,13 @@ export function weatherCard(w, now, chip = '#14161A', compact = false) {
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
 <div style="display: flex; flex-direction: column; gap: ${compact ? 2 : 5}px; min-width: 0">
 <div style="display: flex; align-items: center; gap: 12px">
-${icon(c.icon, compact ? 52 : 56)}
+${icon(c.icon, compact ? 52 : 56)}<div style="display: flex; align-items: stretch; gap: 10px">
 <div style="${SG}; font-size: 44px; line-height: 1; font-weight: 500">${deg(c.temp)}</div>
-</div>
+${feelsBlock(c.feels, 18)}
+</div></div>
 <div style="font-size: 12px; color: #C4C7CC; white-space: nowrap">${esc(c.text)}</div>
 </div>
 <div style="display: grid; grid-template-columns: auto auto; column-gap: 12px; row-gap: ${compact ? 1 : 4}px; font-size: 12px; color: #9AA0A6">
-<span>Sensação</span><span style="color: #E8EAED; text-align: right">${deg(c.feels)}</span>
 <span>Chuva</span><span style="color: #E8EAED; text-align: right">${pct(c.rain)}</span>
 <span>Vento</span><span style="color: #E8EAED; text-align: right">${num(c.wind)} km/h</span>
 ${air ? `<span>Ar</span><span style="color: ${air[1]}; text-align: right; white-space: nowrap">${air[2] === 'ruim p/ sensíveis' ? 'sensíveis' : air[2]} · ${d.air.aqi}</span>` : ''}
@@ -169,8 +175,8 @@ export function nowBlock(w, now) {
   if (!c) return `${head}${noData(why(w))}`;
   return `
 ${head}
-<div style="display: flex; align-items: center; gap: 10px">${icon(c.icon, 44)}<div style="${SG}; font-size: 54px; line-height: 1; font-weight: 500">${deg(c.temp)}</div></div>
-<div style="font-size: 13px; color: #C4C7CC; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.text)} · sensação ${deg(c.feels)}</div>
+<div style="display: flex; align-items: center; gap: 10px">${icon(c.icon, 44)}<div style="display: flex; align-items: stretch; gap: 12px"><div style="${SG}; font-size: 54px; line-height: 1; font-weight: 500">${deg(c.temp)}</div>${feelsBlock(c.feels, 20)}</div></div>
+<div style="font-size: 13px; color: #C4C7CC; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.text)}</div>
 <div style="font-size: 11px; color: #9AA0A6; white-space: nowrap">${today ? `máx ${deg(today.max)} · mín ${deg(today.min)}` : ''}${rise && set ? ` · ☀ ${hm(rise)}–${hm(set)}` : ''}</div>`;
 }
 
