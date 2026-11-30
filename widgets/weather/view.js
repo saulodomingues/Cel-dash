@@ -73,7 +73,7 @@ export function chart24(w, opts = {}) {
   const alert = opts.alert ? nowcastText(d?.nowcast, opts.now || Date.now()) : null;
   if (alert) opts = { ...opts, right: `<span style="display: inline-flex; align-items: center; gap: 6px; color: #8AB4F8; font-size: 12px; letter-spacing: 0">☂ ${esc(alert)}</span>` };
   // legenda fixa: sem ela, as barras não dizem o que são (o lado direito vira o alerta de chuva)
-  const legend = opts.rainLegend ? ' <span style="color: #8AB4F8">· barras azuis = chance de chuva</span>' : '';
+  const legend = '';
   const head = (right) => opts.title === false ? '' : `<div style="display: flex; justify-content: space-between; ${LABEL}${opts.pad === false ? '' : '; padding: 0 12px'}"><span>Próximas 24 h${city}${legend}</span><span>${right}</span></div>`;
   if (!d || d.hours.length < 2) return `${head('')}${noData(why(w))}`;
   const hs = d.hours;
