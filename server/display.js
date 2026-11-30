@@ -52,8 +52,10 @@ export const inTermux = () => process.execPath.includes('com.termux') || fs.exis
 // Teste pelo /admin: brilho máximo por 3 s e volta ao do horário.
 export async function test() {
   if (!inTermux()) throw new Error('Só funciona no celular, com o servidor rodando no Termux.');
-  await run(255);
-  setTimeout(() => apply(true), 3000);
+  // pisca: mínimo e máximo duas vezes, para ver bem de longe; depois volta ao brilho do horário
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (const level of [1, 255, 1, 255]) { await run(level); await wait(900); }
+  apply(true);
   Object.assign(status, { error: null, at: Date.now() });
 }
 

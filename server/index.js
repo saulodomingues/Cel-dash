@@ -181,7 +181,7 @@ async function api(req, res, url) {
   }
   if (p === '/api/admin/config' && m === 'GET') {
     return send(res, 200, {
-      config: getConfig(), secrets: secretsStatus(), status: scheduler.state, demo: DEMO, update: updater.status, display: display.status, claudeRaw: claudeCollector.lastRaw,
+      config: getConfig(), secrets: secretsStatus(), status: scheduler.state, perms: perms.summary(scheduler.state), demo: DEMO, update: updater.status, display: display.status, claudeRaw: claudeCollector.lastRaw,
       server: { ips: localIps(), port: getConfig().port, uptimeSec: Math.round(process.uptime()), node: process.version },
     });
   }
@@ -242,6 +242,14 @@ async function api(req, res, url) {
     if (parsed) s.claude = parsed; else delete s.claude;
     saveSecrets(s);
     return send(res, 200, { secrets: secretsStatus() });
+  }
+  if (p === '/api/admin/perm/brightness/confirm' && m === 'POST') {
+    const b = await readBody(req);
+    perms.confirmBrightness(b.ok === true);
+    return send(res, 200, { perms: perms.summary(scheduler.state) });
+  }
+  if (p.startsWith('/api/admin/perm/') && p.endsWith('/request') && m === 'POST') {
+    return send(res, 200, { ...(await perms.request(p.split('/').at(-2))), at: Date.now() });
   }
   if (p.startsWith('/api/admin/perm/') && m === 'POST') {
     const r = await perms.check(p.split('/').pop());
@@ -347,6 +355,7 @@ const server = http.createServer(async (req, res) => {
 await updater.init();
 updater.start();
 display.start();
+perms.noteStart();
 await scheduler.loadCollectors();
 scheduler.start((id, st) => broadcast('data', { id, state: st }));
 

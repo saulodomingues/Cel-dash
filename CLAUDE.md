@@ -121,7 +121,7 @@ Tela cheia: quinta opção da rotação, desligada por padrão. Quarta tela (`gi
 
 ## Permissões do celular (30/11/2026)
 
-`/admin` → Permissões do celular (`server/perms.js`, `POST /api/admin/perm/<id>`): um botão por teste (bateria, Wi-Fi, localização, brilho, partida automática) e "Testar todas". Cada teste roda o mesmo comando do painel e mostra o resultado e onde dar a permissão (caminhos do Samsung). Brilho e Termux:Boot não dão para confirmar sozinhos (ponto azul = confira na tela). Otimização de bateria e wake lock ficam só como lembrete.
+`/admin` → Permissões do celular, abaixo de Sistema (`server/perms.js`). "Testar" (bateria, Wi-Fi, localização, brilho, partida automática; "Testar todas") roda o mesmo comando do painel. "Pedir" abre no celular a tela do Android da permissão (`am start` do Termux: detalhes do Termux:API, "Alterar configurações do sistema", otimização de bateria com `termux-wake-lock`, "Aparecer sobre outros apps"); no Android 10+ o Termux só abre telas em segundo plano com "Aparecer sobre outros apps", que é o primeiro a dar (à mão, se preciso). A seção abre com o estado conhecido, sem testar de novo: resultados guardados em `data/perms.json`, bateria/Wi-Fi/localização pelo que o painel já lê, brilho confirmado uma vez (o teste pisca mínimo/máximo duas vezes e pergunta "piscou?"; o `termux-brightness` não avisa falta de permissão), partida automática verde quando o servidor sobe nos primeiros 10 min do celular ligado. Não testado no aparelho.
 
 ## Contadores do Claude
 

@@ -48,6 +48,7 @@ async function boot() {
 
 async function load() {
   S = await call('GET', '/api/admin/config');
+  permResults = { ...(S.perms || {}) };
   dirty = false;
   render();
 }
@@ -209,33 +210,42 @@ const PERMS = [
   ['location', 'Localização', 'tempo pelo bairro onde o celular está'],
   ['brightness', 'Brilho', '"Alterar configurações do sistema" para o Termux:API'],
   ['boot', 'Partida automática', 'Termux:Boot sobe o painel quando o celular reinicia'],
+  ['batteryopt', 'Otimização de bateria', 'Termux fora dela, para o servidor não ser fechado', true],
+  ['overlay', 'Aparecer sobre outros apps', 'deixa o Termux abrir as telas de permissão (botões "Pedir")', true],
 ];
-const permResults = {};
-function permRow([id, name, what]) {
+let permResults = {};
+function permRow([id, name, what, noTest]) {
   const r = permResults[id];
   const dot = !r ? 'var(--muted)' : r.ok === true ? 'var(--green)' : r.ok === null ? 'var(--blue)' : 'var(--amber)';
-  const res = !r ? '<span class="muted">não testado</span>'
-    : r.testing ? '<span class="muted">testando…</span>'
-    : `${esc(r.detail || '')}${r.hint && r.ok !== true ? `<br><span class="muted">${esc(r.hint)}</span>` : ''}`;
-  return `<span class="dot" style="background:${dot}"></span><div><b>${esc(name)}</b> <span class="muted">· ${esc(what)}</span><div style="font-size:12px;margin-top:2px">${res}</div></div><button data-perm="${id}" ${r?.testing ? 'disabled' : ''}>Testar</button>`;
+  const res = !r ? `<span class="muted">${noTest ? 'sem teste automático: toque em "Pedir" para abrir no celular' : 'não testado'}</span>`
+    : r.testing ? `<span class="muted">${r.testing === 'request' ? 'abrindo no celular…' : 'testando…'}</span>`
+    : `${esc(r.detail || '')}${r.ask ? ` <button data-bright="1" style="min-height:0;padding:3px 10px">Sim</button> <button data-bright="0" style="min-height:0;padding:3px 10px">Não</button>` : ''}${r.hint && r.ok !== true && !r.ask ? `<br><span class="muted">${esc(r.hint)}</span>` : ''}`;
+  return `<span class="dot" style="background:${dot}"></span><div><b>${esc(name)}</b> <span class="muted">· ${esc(what)}</span><div style="font-size:12px;margin-top:2px">${res}</div></div><div style="display:flex;gap:6px">${!noTest ? `<button data-perm="${id}" ${r?.testing ? 'disabled' : ''}>Testar</button>` : ''}${noTest || r?.ok === false || r?.ok === null ? `<button data-permreq="${id}" ${r?.testing ? 'disabled' : ''}>Pedir</button>` : ''}</div>`;
 }
 function permSection() {
   return `<section class="card" id="perms"><h2>Permissões do celular</h2>
-<p class="muted">Cada botão roda no celular o mesmo comando que o painel usa. Só funciona com o servidor rodando no Termux. Faltando permissão, o Android pode mostrar um aviso por cima do painel.</p>
+<p class="muted">"Testar" roda no celular o mesmo comando que o painel usa. "Pedir" abre no celular a tela do Android onde se dá a permissão; para isso, libere antes "Aparecer sobre outros apps" (último item). Só funciona com o servidor rodando no Termux.</p>
 <div class="status" style="margin-top:8px">${PERMS.map(permRow).join('')}</div>
 <div style="margin-top:12px"><button id="permAll">Testar todas</button></div>
-<p class="muted" style="margin-top:10px">Sem teste automático: tirar o Termux da otimização de bateria (Configurações → Aplicativos → Termux → Bateria → Sem restrições) e manter o "wake lock" na notificação do Termux.</p>
+<p class="muted" style="margin-top:10px">Os dois últimos não têm teste: o Android não deixa o painel conferir. À mão: Configurações → Aplicativos → Termux → Bateria → Sem restrições.</p>
 </section>`;
 }
-async function runPerm(id) {
-  permResults[id] = { testing: true };
+async function runPerm(id, req = false) {
+  permResults[id] = { testing: req ? 'request' : true };
   document.getElementById('perms').outerHTML = permSection(); bindPerms();
-  try { permResults[id] = await call('POST', `/api/admin/perm/${id}`); } catch (e) { permResults[id] = { ok: false, detail: e.message }; }
+  try { permResults[id] = await call('POST', `/api/admin/perm/${id}${req ? '/request' : ''}`); } catch (e) { permResults[id] = { ok: false, detail: e.message }; }
   document.getElementById('perms').outerHTML = permSection(); bindPerms();
 }
 function bindPerms() {
   document.querySelectorAll('[data-perm]').forEach((b) => b.addEventListener('click', () => runPerm(b.dataset.perm)));
-  document.getElementById('permAll')?.addEventListener('click', async () => { for (const [id] of PERMS) await runPerm(id); });
+  document.querySelectorAll('[data-bright]').forEach((b) => b.addEventListener('click', guard(async () => {
+    const ok = b.dataset.bright === '1';
+    const r = await call('POST', '/api/admin/perm/brightness/confirm', { ok });
+    permResults.brightness = ok ? r.perms.brightness : { ok: false, detail: 'não clareou: falta a permissão', hint: 'Toque em "Pedir" para abrir a tela da permissão no celular.' };
+    document.getElementById('perms').outerHTML = permSection(); bindPerms();
+  })));
+  document.querySelectorAll('[data-permreq]').forEach((b) => b.addEventListener('click', () => runPerm(b.dataset.permreq, true)));
+  document.getElementById('permAll')?.addEventListener('click', async () => { for (const [id, , , noTest] of PERMS) if (!noTest) await runPerm(id); });
 }
 
 function locStatus() {
@@ -475,7 +485,7 @@ ${printerSection()}
 <p class="muted" style="margin:8px 0 12px">${S.config.display.browser === 'fully'
     ? 'Fully: brilho, apagar a tela e detecção de movimento pela interface JavaScript dele (ligue em Advanced Web Settings). A tela ociosa usa a detecção de movimento.'
     : `Chrome: o brilho é ajustado pelo Termux e, no horário de apagar, o painel fica preto (no AMOLED, pixel preto fica desligado). Sem detecção de movimento, não há tela ociosa.`}</p>
-${S.config.display.browser === 'chrome' ? `<div class="row" style="margin-bottom:12px"><span class="muted" style="flex:1 1 300px">${displayInfo()}</span><button id="testBright">Testar brilho (máximo por 3 s)</button></div>
+${S.config.display.browser === 'chrome' ? `<div class="row" style="margin-bottom:12px"><span class="muted" style="flex:1 1 300px">${displayInfo()}</span><button id="testBright">Testar brilho (pisca a tela)</button></div>
 <p class="muted" style="margin-bottom:12px">Para o brilho mudar: dê ao app <b>Termux:API</b> a permissão "Modificar configurações do sistema" (Configurações → Apps → Termux:API) e desligue o <b>brilho adaptável</b> do Android, que desfaz o ajuste. O horário de apagar só vale com "Apagar a tela em horário fixo" marcado, abaixo.</p>` : ''}
 <div class="grid">
 ${field('brightness.day', 'Brilho de dia (%)', 'number', 'min="1" max="100"')}
@@ -717,7 +727,7 @@ ${item('full', 'Na tela cheia', onFull)}
     try {
       const r = await call('POST', '/api/admin/display/test');
       S.display = r.display;
-      toast('Brilho no máximo por 3 s. Se a tela do celular não clareou, veja o aviso acima.');
+      toast('A tela do celular piscou (escura e clara, duas vezes)? Se não, veja o aviso acima.');
     } finally { e.target.disabled = false; }
     setTimeout(guard(load), 4000);
   }));
