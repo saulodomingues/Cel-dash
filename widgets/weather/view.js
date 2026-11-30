@@ -169,6 +169,15 @@ ${head}
 <div style="font-size: 11px; color: #9AA0A6; white-space: nowrap">${today ? `máx ${deg(today.max)} · mín ${deg(today.min)}` : ''}${rise && set ? ` · ☀ ${hm(rise)}–${hm(set)}` : ''}</div>`;
 }
 
+// Vento com seta para onde ele sopra (o dado é de onde vem), no lugar da barra.
+function windItem(wind, dir) {
+  return `
+<div style="min-width: 0">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 12px; color: #9AA0A6">Vento</span><span style="display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 16 16" style="transform: rotate(${(dir + 180) % 360}deg)"><path d="M8 1 L12.5 13 L8 10.2 L3.5 13 Z" fill="${wind >= 40 ? '#FB8C3C' : '#C4C7CC'}"/></svg><span style="${SG}; font-size: 16px; color: #C4C7CC">${num(wind, 0)}</span></span></div>
+<div style="font-size: 9.5px; color: #6B7078; margin-top: 3px; white-space: nowrap">km/h · vem de ${windTxt(dir).split(' ')[0]}</div>
+</div>`;
+}
+
 export function todayBlock(w) {
   const d = w?.data;
   const t = d?.today || {};
@@ -195,27 +204,33 @@ export function todayBlock(w) {
 ${item('Chuva', rain === null ? '—' : pct(rain), rain, '#8AB4F8', rainSub)}
 ${item('Umidade', typeof hum === 'number' ? pct(hum) : '—', hum ?? null, '#8AB4F8', typeof hum === 'number' ? (hum >= 80 ? 'abafado' : hum <= 30 ? 'ar seco' : '') : '')}
 ${item('UV máx', uv === null ? '—' : num(uv, 0), uv === null ? null : (uv / 11) * 100, uvCat ? uvCat[1] : '#1C1E22', uvCat ? uvCat[2] : '')}
-${item('Vento', wind === null ? '—' : num(wind, 0), wind === null ? null : Math.min(100, (wind / 60) * 100), wind !== null && wind >= 40 ? '#FB8C3C' : '#9AA0A6', wind === null ? '' : `km/h${c.windDir !== null && c.windDir !== undefined ? ` · ${windTxt(c.windDir)}` : ''}`)}
+${wind !== null && typeof c.windDir === 'number' ? windItem(wind, c.windDir) : item('Vento', wind === null ? '—' : num(wind, 0), wind === null ? null : Math.min(100, (wind / 60) * 100), wind !== null && wind >= 40 ? '#FB8C3C' : '#9AA0A6', wind === null ? '' : `km/h${c.windDir !== null && c.windDir !== undefined ? ` · ${windTxt(c.windDir)}` : ''}`)}
 ${aq ? item('Ar', String(d.air.aqi), Math.min(100, (d.air.aqi / 200) * 100), aq[1], `${aq[2]}${typeof d.air.pm25 === 'number' ? ` · PM2,5 ${num(d.air.pm25, 0)} µg/m³` : ''}`) : ''}
 </div>`;
 }
 
 // Próximos 7 dias: colunas com ícone, máxima, barra da mínima à máxima (âmbar → azul) e chance de chuva.
+const dayName = (d, i) => (i === 0 ? 'hoje' : WD[new Date(d.t).getDay()]);
+
+// 7 dias: a barra é a chance de chuva (mesmo azul das barras da curva de 24 h).
+function weekRain(days, barH) {
+  const cols = days.map((d, i) => {
+    const r = typeof d.rain === 'number' ? d.rain : 0;
+    const h = Math.max(2, (r / 100) * barH);
+    return `<div style="display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0">
+<span style="font-size: 11px; color: ${i === 0 ? '#E8EAED' : '#9AA0A6'}">${dayName(d, i)}</span>
+${icon(d.icon, 17)}
+<span style="${SG}; font-size: 15px; line-height: 1.1">${deg(d.max)}<span style="font-size: 12px; color: #6B7078"> ${deg(d.min)}</span></span>
+<div style="width: 14px; flex: 1; display: flex; align-items: flex-end"><div style="width: 100%; height: ${r}%; min-height: 2px; border-radius: 3px; background: #8AB4F8; opacity: ${(0.3 + 0.007 * r).toFixed(2)}"></div></div>
+<span style="font-size: 11px; color: ${r >= 50 ? '#8AB4F8' : '#6B7078'}">${typeof d.rain === 'number' ? pct(d.rain) : '—'}</span>
+</div>`;
+  }).join('');
+  return `<div style="${LABEL}">Próximos 7 dias <span style="color: #8AB4F8">· barras azuis = chance de chuva</span></div>
+<div style="flex: 1; display: grid; grid-template-columns: repeat(${days.length}, minmax(0, 1fr)); margin-top: 8px">${cols}</div>`;
+}
+
 export function weekColumns(w, barH = 70) {
   const days = w?.data?.week || [];
   if (!days.length) return `<div style="${LABEL}">Próximos 7 dias</div>${noData(why(w))}`;
-  const lo = Math.min(...days.map((d) => d.min)) - 1, hi = Math.max(...days.map((d) => d.max)) + 1;
-  const cols = days.map((d, i) => {
-    const top = ((hi - d.max) / (hi - lo)) * barH, h = Math.max(4, ((d.max - d.min) / (hi - lo)) * barH);
-    return `<div style="display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0">
-<span style="font-size: 11px; color: ${i === 0 ? '#E8EAED' : '#9AA0A6'}">${i === 0 ? 'hoje' : WD[new Date(d.t).getDay()]}</span>
-${icon(d.icon, 17)}
-<span style="${SG}; font-size: 12px">${deg(d.max)}</span>
-<div style="position: relative; width: 6px; height: ${barH}px; border-radius: 3px; background: #14161A"><div style="position: absolute; left: 0; right: 0; top: ${top.toFixed(1)}px; height: ${h.toFixed(1)}px; border-radius: 3px; background: linear-gradient(#F5A524, #8AB4F8)"></div></div>
-<span style="${SG}; font-size: 12px; color: #9AA0A6">${deg(d.min)}</span>
-<span style="font-size: 10px; color: #8AB4F8">${typeof d.rain === 'number' ? pct(d.rain) : '—'}</span>
-</div>`;
-  }).join('');
-  return `<div style="${LABEL}">Próximos 7 dias</div>
-<div style="flex: 1; display: grid; grid-template-columns: repeat(${days.length}, minmax(0, 1fr)); align-items: end">${cols}</div>`;
+  return weekRain(days, barH - 14);
 }
