@@ -16,15 +16,22 @@ const ICONS = {
   snow: ['#C4C7CC', `<path d="${CLOUD}"/><path d="M9 20.8h.01M13 20.8h.01M17 20.8h.01" stroke-width="2"/>`],
 };
 
-export function icon(name, size = 44) {
+// Onde o desenho de cada ícone termina embaixo (unidades do viewBox 24, medido): cada um tem
+// um "rodapé" diferente (a nuvem acaba em 17,7; a trovoada desce até 23,9).
+const INK_BOTTOM = { sun: 21.6, moon: 17.4, partly: 20.7, 'partly-night': 20.7, cloud: 17.7, fog: 23.1, rain: 22.2, storm: 23.9, snow: 21.8 };
+
+// baseline: com o ícone alinhado pela base da caixa ao lado de um número, quantos px acima
+// da base da caixa fica a base dos dígitos; o ícone desce ou sobe para terminar nessa linha.
+export function icon(name, size = 44, baseline = null) {
   const [color, body] = ICONS[name] || ICONS.cloud;
-  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+  const dy = baseline === null ? 0 : size * (1 - (INK_BOTTOM[name] ?? INK_BOTTOM.cloud) / 24) - baseline;
+  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"${dy ? ` style="transform: translateY(${dy.toFixed(1)}px)"` : ''}>${body}</svg>`;
 }
 
 // Sensação ao lado da temperatura grande: traço fino, "sensação" pequeno e o número embaixo,
 // assentado na mesma linha de base da temperatura (telas 1 e 2).
 function feelsBlock(feels, size) {
-  return `<div style="align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 3px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px"><span style="font-size: 10px; color: #9AA0A6; line-height: 1.2">sensação</span><span style="${SG}; font-size: ${size}px; color: #C4C7CC; line-height: 1">${deg(feels)}</span></div>`;
+  return `<div style="align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 4px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px"><span style="font-size: 10px; color: #9AA0A6; line-height: 1.2">sensação</span><span style="${SG}; font-size: ${size}px; color: #C4C7CC; line-height: 1">${deg(feels)}</span></div>`;
 }
 
 // Tela 1: atual + 5 dias.
@@ -39,7 +46,7 @@ export function weatherCard(w, now, chip = '#14161A', compact = false) {
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
 <div style="display: flex; flex-direction: column; gap: 0; min-width: 0">
 <div style="display: flex; align-items: flex-end; gap: 12px">
-${icon(c.icon, compact ? 52 : 56)}<div style="display: flex; align-items: stretch; gap: 10px">
+${icon(c.icon, compact ? 52 : 56, 7.25)}<div style="display: flex; align-items: stretch; gap: 10px">
 <div style="${SG}; font-size: 44px; line-height: 1; font-weight: 500">${deg(c.temp)}</div>
 ${feelsBlock(c.feels, 18)}
 </div></div>
