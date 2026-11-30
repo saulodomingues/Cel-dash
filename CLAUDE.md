@@ -98,6 +98,7 @@ Todos os números dos mocks são de exemplo.
 - Fundo preto puro `#000000`. Card `#0D0E10`, borda `#1C1E22`, raio 14 px (só a tela 1 usa cards; as telas 2 e 3 não têm bordas).
 - Texto: `#E8EAED` principal, `#C4C7CC` secundário, `#9AA0A6` rótulos. Relógio em `#C4C7CC`, de propósito menos brilhante.
 - "Agora" (ícone e texto das telas 1 e 2, desde 30/11/2026): se o modelo diz chuva/trovoada mas a previsão de 15 min e a chuva estimada do momento dizem seco, vem da cobertura de nuvens (`nowCode` em `widgets/weather/collector.js`: ≤ 20% céu limpo, ≤ 60% parcialmente nublado, senão nublado); na curva das 24 h o "agora" mostra "seco"/"chovendo" no lugar do %.
+- Card do tempo da tela 1 (30/11/2026): ícone de 56 px (52 com o letreiro) ao lado da temperatura; a condição fica embaixo, alinhada à esquerda do ícone.
 - Cores de dado: âmbar `#F5A524` (destaque e sessão), lilás `#C58AF9` (Fable), azul `#8AB4F8` (semana, chuva, latência), verde `#4ADE80` (status ok).
 - Fontes: Space Grotesk para números, Inter para o resto. Os mocks carregam do Google Fonts; no aparelho, sirva as fontes localmente para funcionar sem internet.
 - Margem externa de 12 px na tela 1: é a folga do pixel shift.

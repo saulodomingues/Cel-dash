@@ -31,12 +31,12 @@ export function weatherCard(w, now, chip = '#14161A', compact = false) {
   const air = aqiLevel(d.air?.aqi);
   return `${head}
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: ${compact ? 2 : 5}px; min-width: 0">
 <div style="display: flex; align-items: center; gap: 12px">
-${icon(c.icon)}
-<div>
+${icon(c.icon, compact ? 52 : 56)}
 <div style="${SG}; font-size: 44px; line-height: 1; font-weight: 500">${deg(c.temp)}</div>
-<div style="font-size: 12px; color: #C4C7CC; margin-top: 4px; white-space: nowrap">${esc(c.text)}</div>
 </div>
+<div style="font-size: 12px; color: #C4C7CC; white-space: nowrap">${esc(c.text)}</div>
 </div>
 <div style="display: grid; grid-template-columns: auto auto; column-gap: 12px; row-gap: ${compact ? 1 : 4}px; font-size: 12px; color: #9AA0A6">
 <span>Sensação</span><span style="color: #E8EAED; text-align: right">${deg(c.feels)}</span>
