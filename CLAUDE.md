@@ -73,7 +73,7 @@ Arquivos: `mocks/telaN.html` (HTML estático, abre direto no navegador) e `mocks
 
 **Tela 1: principal**
 - Espaço entre os cards: 4 px (era 8 px; reduzido a pedido em 25/11/2026).
-- Linha de cima: relógio grande com data (esquerda; o status "online · IP", que abre o `/admin` ao toque, foi para a direita do cabeçalho do card do Claude em 25/11/2026) e tempo (direita: atual, sensação, chuva, vento, previsão de 5 dias).
+- Linha de cima: relógio grande com data (esquerda; o status "online · IP · rede · sinal · latência" (rede, sinal e latência desde 30/11/2026), que abre o `/admin` ao toque, foi para a direita do cabeçalho do card do Claude em 25/11/2026) e tempo (direita: atual, sensação, chuva, vento, previsão de 5 dias).
 - Linha de baixo, card inteiro "Claude · assinatura Max": três anéis na ordem **sessão de 5 h, semana do Fable, semana de todos os modelos**, cada um com percentual no centro e quando renova; à direita, barras dos últimos 7 dias.
 
 **Tela 2: tempo em detalhe** (layout D, aprovado em 25/11/2026; substitui o mock original)
