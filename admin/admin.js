@@ -240,7 +240,8 @@ function bindPerms() {
 
 function locStatus() {
   const d = S.status.weather?.data;
-  if (!S.config.city.auto) return '';
+  const c = S.config.city;
+  if (!c.auto) return `<span class="dot" style="background:var(--green)"></span> ${esc(c.name)}${c.district ? ` – ${esc(c.district)}` : ''} <span class="muted">(${c.lat.toFixed(3)}, ${c.lon.toFixed(3)})</span>`;
   const l = d?.location;
   if (!l) return '<span class="dot" style="background:var(--muted)"></span> Salve para ler a localização.';
   if (l.source === 'phone') return `<span class="dot" style="background:var(--green)"></span> Pelo celular: ${esc(d.city)}${d.district ? ` – ${esc(d.district)}` : ''}${l.accuracy ? ` <span class="muted">(precisão ~${l.accuracy} m)</span>` : ''}`;
@@ -451,16 +452,16 @@ ${printerSection()}
 <section class="card"><h2>Estado da coleta</h2><p class="muted">Se uma fonte falha, o painel mantém o último dado e segue funcionando.</p>
 <div class="status">${statusRows()}</div></section>
 
-<section class="card"><h2>Cidade do tempo</h2><p class="muted">Configurada: ${esc(S.config.city.name)} (${S.config.city.lat.toFixed(3)}, ${S.config.city.lon.toFixed(3)}). Fonte: Open-Meteo.</p>
-<div class="grid" style="margin:8px 0 12px">
-${field('city.district', 'Bairro (sem a localização do celular)', 'text', 'maxlength="40" placeholder="ex.: Barra Funda"')}
-<div style="align-self:end">${field('city.auto', 'Usar a localização do celular', 'checkbox')}</div>
-</div>
-<p class="muted" style="margin-bottom:8px">Com a localização, o tempo é previsto para onde o celular está e o bairro vem do OpenStreetMap.</p>
+<section class="card"><h2>Cidade do tempo</h2>
 <p style="margin-bottom:12px">${locStatus()}</p>
-<form id="geo" class="row"><label>Buscar cidade<input type="text" id="geoq" placeholder="ex.: Campinas" autocomplete="off"></label><button>Buscar</button></form>
+<label class="check" style="min-height:0;margin-bottom:14px"><input type="checkbox" data-path="city.auto" ${S.config.city.auto ? 'checked' : ''}>Usar a localização do celular <span class="muted" style="font-size:12px">· previsão para onde o celular está, bairro pelo OpenStreetMap</span></label>
+<div class="citygrid">
+<form id="geo" style="display:flex;gap:8px;align-items:end;min-width:0"><label style="flex:1">${S.config.city.auto ? 'Cidade se a localização falhar' : 'Cidade'}<input type="text" id="geoq" placeholder="${esc(S.config.city.name)}" autocomplete="off"></label><button>Buscar</button></form>
+<label>Bairro<input type="text" data-path="city.district" value="${esc(S.config.city.district)}" maxlength="40" placeholder="${S.config.city.auto ? 'vem do celular' : 'ex.: Barra Funda'}" ${S.config.city.auto ? 'disabled' : ''}></label>
+<label>Coletar a cada (min)<input type="number" data-path="weather.intervalMin" value="${esc(S.config.weather.intervalMin)}" min="5" max="180" title="minutos"></label>
+</div>
 <div class="results" id="georesults"></div>
-<div class="grid" style="margin-top:12px">${field('weather.intervalMin', 'Coletar a cada (min)', 'number', 'min="5" max="180"')}</div></section>
+<p class="muted" style="margin-top:10px;font-size:12px">Fonte: Open-Meteo.</p></section>
 
 <section class="card"><h2>Claude</h2><p class="muted">Uso da sua assinatura (não é chave de API). O acesso fica guardado só no celular, serve apenas para ler o uso e é renovado sozinho.</p>${claudeInfo()}</section>
 
@@ -536,6 +537,7 @@ function wire() {
   app.querySelectorAll('[data-path]').forEach((el) => el.addEventListener('change', () => {
     const p = el.dataset.path;
     set(p, el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value);
+    if (p === 'city.auto') render(); // troca rótulos e trava o bairro manual
     if (p === 'tela1.clockExtra' || p === 'display.browser' || p === 'news.ticker') render();
   }));
   app.querySelectorAll('[data-screen]').forEach((el) => el.addEventListener('change', () => {
