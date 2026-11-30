@@ -38,7 +38,7 @@ export function weatherCard(w, now, chip = '#14161A', compact = false) {
   return `${head}
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
 <div style="display: flex; flex-direction: column; gap: 0; min-width: 0">
-<div style="display: flex; align-items: center; gap: 12px">
+<div style="display: flex; align-items: flex-end; gap: 12px">
 ${icon(c.icon, compact ? 52 : 56)}<div style="display: flex; align-items: stretch; gap: 10px">
 <div style="${SG}; font-size: 44px; line-height: 1; font-weight: 500">${deg(c.temp)}</div>
 ${feelsBlock(c.feels, 18)}
