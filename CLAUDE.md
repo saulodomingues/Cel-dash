@@ -114,7 +114,7 @@ Tela cheia: quinta opção da rotação, desligada por padrão. Quarta tela (`gi
 
 ## Alerta de chuva e qualidade do ar (25/11/2026)
 
-`widgets/weather/air.shared.js`. Alerta: precipitação de 15 em 15 min do Open-Meteo (`minutely_15`, 3 h); acima de 0,1 mm num intervalo conta como chuva; avisa quando a chuva começa ou para nas próximas 2 h ("chuva começa em ~30 min", "chuva para em ~20 min", "chuva chegando"). Aparece no cabeçalho da curva das 24 h (tela 2) e como etiqueta no card do tempo (tela 1); sem chuva por perto, nada aparece. Ar: `air-quality-api.open-meteo.com` (`us_aqi`, `pm2_5`), faixas do AQI americano com nomes em português; 5º item da coluna da tela 2 e linha "Ar" no card do tempo da tela 1. Se o serviço do ar falhar, o tempo segue sem ele.
+`widgets/weather/air.shared.js`. Alerta: precipitação de 15 em 15 min do Open-Meteo (`minutely_15`, 3 h); acima de 0,1 mm num intervalo conta como chuva; avisa quando a chuva começa ou para nas próximas 2 h ("chuva começa em ~30 min", "chuva para em ~20 min", "chuva chegando"; a partir de 1 h, "~1 h 55" em vez de "115 min"). Aparece no cabeçalho da curva das 24 h (tela 2) e como etiqueta no card do tempo (tela 1); sem chuva por perto, nada aparece. Ar: `air-quality-api.open-meteo.com` (`us_aqi`, `pm2_5`), faixas do AQI americano com nomes em português; 5º item da coluna da tela 2 e linha "Ar" no card do tempo da tela 1. Se o serviço do ar falhar, o tempo segue sem ele.
 
 ## Localização do celular para o tempo (30/11/2026)
 

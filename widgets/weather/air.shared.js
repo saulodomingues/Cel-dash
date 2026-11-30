@@ -35,7 +35,9 @@ export function nowcastText(nc, now, short = false) {
   if (!nc) return null;
   const min = Math.round((nc.at - now) / 60_000 / 5) * 5;
   if (min < -10) return null;
-  const when = min <= 5 ? (nc.kind === 'starts' ? 'chegando' : 'parando') : `${short ? 'em' : nc.kind === 'starts' ? 'começa em' : 'para em'} ~${min} min`;
+  // a partir de 1 h: "~1 h 55" (ninguém lê "115 min")
+  const span = min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, '0')}` : ''}` : `${min} min`;
+  const when = min <= 5 ? (nc.kind === 'starts' ? 'chegando' : 'parando') : `${short ? 'em' : nc.kind === 'starts' ? 'começa em' : 'para em'} ~${span}`;
   if (min <= 5) return `chuva ${when}`;
   return short ? `${nc.kind === 'starts' ? 'chuva' : 'para'} ${when}` : `chuva ${when}`;
 }
