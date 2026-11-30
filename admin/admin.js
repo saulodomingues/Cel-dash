@@ -492,8 +492,6 @@ ${field('pixelShift.intervalSec', 'Pixel shift a cada (s)', 'number', 'min="10" 
 ${field('pixelShift.maxPx', 'Deslocamento máximo (px)', 'number', 'min="0" max="8"')}
 </div></section>
 
-${permSection()}
-
 <section class="card"><h2>Sistema</h2><p class="muted">Bateria e Wi-Fi vêm do Termux:API. O limite de carga é só o número exibido; quem limita é a proteção de bateria do Android.</p>
 ${apiInfo()}
 <div class="grid">
@@ -506,6 +504,8 @@ ${field('system.vpn.host', 'IP do serviço (vazio = ocultar)', 'text')}
 ${field('system.vpn.port', 'Porta do serviço', 'number', 'min="1" max="65535"')}
 ${field('port', 'Porta do servidor (exige reinício)', 'number', 'min="1024" max="65535"')}
 </div></section>
+
+${permSection()}
 
 <section class="card"><h2>Atualização</h2><p class="muted">${updateInfo()}</p>
 <div class="grid">
