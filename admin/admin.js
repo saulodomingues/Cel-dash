@@ -202,6 +202,42 @@ ${items.map((i) => `<option value="${esc(i.file)}" ${S.config.gif.full === i.fil
 </section>`;
 }
 
+// ---------- permissões do celular ----------
+const PERMS = [
+  ['battery', 'Bateria', 'Termux:API: carga e temperatura (tela 3)'],
+  ['wifi', 'Wi-Fi', 'nome da rede e sinal (tela 3); precisa da Localização'],
+  ['location', 'Localização', 'tempo pelo bairro onde o celular está'],
+  ['brightness', 'Brilho', '"Alterar configurações do sistema" para o Termux:API'],
+  ['boot', 'Partida automática', 'Termux:Boot sobe o painel quando o celular reinicia'],
+];
+const permResults = {};
+function permRow([id, name, what]) {
+  const r = permResults[id];
+  const dot = !r ? 'var(--muted)' : r.ok === true ? 'var(--green)' : r.ok === null ? 'var(--blue)' : 'var(--amber)';
+  const res = !r ? '<span class="muted">não testado</span>'
+    : r.testing ? '<span class="muted">testando…</span>'
+    : `${esc(r.detail || '')}${r.hint && r.ok !== true ? `<br><span class="muted">${esc(r.hint)}</span>` : ''}`;
+  return `<span class="dot" style="background:${dot}"></span><div><b>${esc(name)}</b> <span class="muted">· ${esc(what)}</span><div style="font-size:12px;margin-top:2px">${res}</div></div><button data-perm="${id}" ${r?.testing ? 'disabled' : ''}>Testar</button>`;
+}
+function permSection() {
+  return `<section class="card" id="perms"><h2>Permissões do celular</h2>
+<p class="muted">Cada botão roda no celular o mesmo comando que o painel usa. Só funciona com o servidor rodando no Termux. Faltando permissão, o Android pode mostrar um aviso por cima do painel.</p>
+<div class="status" style="margin-top:8px">${PERMS.map(permRow).join('')}</div>
+<div style="margin-top:12px"><button id="permAll">Testar todas</button></div>
+<p class="muted" style="margin-top:10px">Sem teste automático: tirar o Termux da otimização de bateria (Configurações → Aplicativos → Termux → Bateria → Sem restrições) e manter o "wake lock" na notificação do Termux.</p>
+</section>`;
+}
+async function runPerm(id) {
+  permResults[id] = { testing: true };
+  document.getElementById('perms').outerHTML = permSection(); bindPerms();
+  try { permResults[id] = await call('POST', `/api/admin/perm/${id}`); } catch (e) { permResults[id] = { ok: false, detail: e.message }; }
+  document.getElementById('perms').outerHTML = permSection(); bindPerms();
+}
+function bindPerms() {
+  document.querySelectorAll('[data-perm]').forEach((b) => b.addEventListener('click', () => runPerm(b.dataset.perm)));
+  document.getElementById('permAll')?.addEventListener('click', async () => { for (const [id] of PERMS) await runPerm(id); });
+}
+
 function locStatus() {
   const d = S.status.weather?.data;
   if (!S.config.city.auto) return '';
@@ -417,9 +453,10 @@ ${printerSection()}
 
 <section class="card"><h2>Cidade do tempo</h2><p class="muted">Configurada: ${esc(S.config.city.name)} (${S.config.city.lat.toFixed(3)}, ${S.config.city.lon.toFixed(3)}). Fonte: Open-Meteo.</p>
 <div class="grid" style="margin:8px 0 12px">
-${field('city.auto', 'Usar a localização do celular (bairro pelo OpenStreetMap)', 'checkbox')}
 ${field('city.district', 'Bairro (sem a localização do celular)', 'text', 'maxlength="40" placeholder="ex.: Barra Funda"')}
+<div style="align-self:end">${field('city.auto', 'Usar a localização do celular', 'checkbox')}</div>
 </div>
+<p class="muted" style="margin-bottom:8px">Com a localização, o tempo é previsto para onde o celular está e o bairro vem do OpenStreetMap.</p>
 <p style="margin-bottom:12px">${locStatus()}</p>
 <form id="geo" class="row"><label>Buscar cidade<input type="text" id="geoq" placeholder="ex.: Campinas" autocomplete="off"></label><button>Buscar</button></form>
 <div class="results" id="georesults"></div>
@@ -453,6 +490,8 @@ ${field('idle.offAfterMin', 'Apagar após mais (min; 0 = nunca)', 'number', 'min
 ${field('pixelShift.intervalSec', 'Pixel shift a cada (s)', 'number', 'min="10" max="3600"')}
 ${field('pixelShift.maxPx', 'Deslocamento máximo (px)', 'number', 'min="0" max="8"')}
 </div></section>
+
+${permSection()}
 
 <section class="card"><h2>Sistema</h2><p class="muted">Bateria e Wi-Fi vêm do Termux:API. O limite de carga é só o número exibido; quem limita é a proteção de bateria do Android.</p>
 ${apiInfo()}
@@ -670,6 +709,7 @@ ${item('full', 'Na tela cheia', onFull)}
     S.secrets = (await call('PUT', '/api/admin/secrets/git', { token: '' })).secrets;
     render(); toast('Token apagado.');
   }));
+  bindPerms();
   document.getElementById('testBright')?.addEventListener('click', guard(async (e) => {
     e.target.disabled = true;
     try {

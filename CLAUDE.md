@@ -119,6 +119,10 @@ Tela cheia: quinta opção da rotação, desligada por padrão. Quarta tela (`gi
 
 `widgets/weather/location.js`. Com `city.auto` (/admin → Cidade, padrão desligado), cada coleta do tempo lê a posição pelo Termux:API (`termux-location -p network`, `-r once` e, se falhar, `-r last`; precisa da permissão de Localização do Termux:API) e o bairro pelo Nominatim (OpenStreetMap, sem chave; só busca de novo se a posição mudar mais de 500 m). Sem localização, usa a cidade configurada; falha pausa 10 min. `city.district` = bairro escrito à mão quando não usa a localização. Tela 2: "Agora · São Paulo – Barra Funda"; o relógio da tela 1 mostra a cidade detectada. Não testado no aparelho nem contra o Nominatim (rede bloqueada).
 
+## Permissões do celular (30/11/2026)
+
+`/admin` → Permissões do celular (`server/perms.js`, `POST /api/admin/perm/<id>`): um botão por teste (bateria, Wi-Fi, localização, brilho, partida automática) e "Testar todas". Cada teste roda o mesmo comando do painel e mostra o resultado e onde dar a permissão (caminhos do Samsung). Brilho e Termux:Boot não dão para confirmar sozinhos (ponto azul = confira na tela). Otimização de bateria e wake lock ficam só como lembrete.
+
 ## Contadores do Claude
 
 `config.claudeView`: quais itens aparecem e em que ordem, da esquerda para a direita, na tela 1 (a linha do Claude saiu da tela 2): os três contadores (sessão, semana do modelo, semana geral) e, desde 26/11/2026, o gráfico dos 7 dias como quarto item da mesma lista (`id: 'stats'`), que pode ir para qualquer posição; `showStats` só acompanha esse item, por compatibilidade; `hideUnlimited` (padrão ligado) tira o contador que o plano não tem (sessão no Ultra). Na tela 1 os 7 dias são barras deitadas (um dia por linha, hoje primeiro em âmbar e depois os anteriores, valor = % do limite semanal gasto no dia, sem título) numa coluna fixa (170 px; 150 com 3 anéis; 140 com GIF); os anéis dividem o resto. Com 1 ou 2 anéis eles crescem (108 px, 96 com GIF); com 3 ficam em 78 px; coluna abaixo de 170 px vira formato compacto. O card nunca fica vazio.

@@ -15,6 +15,7 @@ import * as display from './display.js';
 import * as claudeAuth from '../widgets/claude/auth.js';
 import * as claudeCollector from '../widgets/claude/collector.js';
 import * as bambu from '../widgets/printer/cloud.js';
+import * as perms from './perms.js';
 
 const DEMO = process.env.DEMO === '1';
 const MIME = {
@@ -241,6 +242,11 @@ async function api(req, res, url) {
     if (parsed) s.claude = parsed; else delete s.claude;
     saveSecrets(s);
     return send(res, 200, { secrets: secretsStatus() });
+  }
+  if (p.startsWith('/api/admin/perm/') && m === 'POST') {
+    const r = await perms.check(p.split('/').pop());
+    if (r.ok) (await import('../widgets/system/collector.js')).retryApi(); // volta a ler bateria/Wi-Fi já
+    return send(res, 200, r);
   }
   if (p === '/api/admin/status' && m === 'GET') return send(res, 200, { status: scheduler.state, secrets: secretsStatus() });
   if (p.startsWith('/api/admin/collect/') && m === 'POST') {
