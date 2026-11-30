@@ -10,7 +10,7 @@ export function statusBadge(sys) {
   const d = sys?.data || {};
   const ssid = d.wifi?.ssid && !/unknown/i.test(d.wifi.ssid) ? d.wifi.ssid : null;
   // depois do IP: rede Wi-Fi, sinal e latência da internet
-  const status = [d.ip, ssid,
+  const status = [ssid, d.ip,
     typeof d.wifi?.rssi === 'number' ? `${d.wifi.rssi} dBm` : null,
     online && typeof d.latency?.last === 'number' ? `${d.latency.last} ms` : null].filter(Boolean).join(' · ');
   return `<span data-admin title="Configurações" style="display: flex; align-items: center; gap: 6px; padding: 8px 0 8px 16px; margin: -8px 0; font-size: 11px; color: #9AA0A6; letter-spacing: 0.04em; white-space: nowrap"><span style="width: 6px; height: 6px; border-radius: 50%; background: ${dot}"></span>${esc(status)}</span>`;
