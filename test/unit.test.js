@@ -73,17 +73,18 @@ test('claude: formato atual com lista "limits" (Fable) e plano sem limite de 5 h
   assert.equal(m.model, null);
 });
 
-test('claude: uso diário soma os aumentos e trata a renovação semanal', () => {
+test('claude: uso diário soma os aumentos desde a renovação semanal', () => {
   const now = new Date(2026, 10, 25, 15, 0).getTime();
   const d = (daysAgo, h) => new Date(2026, 10, 25 - daysAgo, h, 0).getTime();
   const days = claude.dailyUse([
-    { t: d(2, 10), w: 80 }, { t: d(2, 20), w: 90 },   // anteontem: +10
+    { t: d(2, 10), w: 80 }, { t: d(2, 20), w: 90 },   // anteontem: semana anterior, não conta
     { t: d(1, 10), w: 5 },                             // ontem: renovou, conta 5
     { t: d(1, 22), w: 12 },                            // ontem: +7
     { t: d(0, 9), w: 20 },                             // hoje: +8
   ], now);
   assert.equal(days.length, 7);
-  assert.deepEqual(days.slice(-3).map((x) => x.value), [10, 12, 8]);
+  assert.deepEqual(days.slice(-3).map((x) => x.value), [0, 12, 8]);
+  assert.equal(days.at(-3).old, true);
 });
 
 test('claude: curva só com leituras da sessão atual', () => {
@@ -386,4 +387,19 @@ test('tempo: "agora" com chuva só se estiver chovendo (senão, pela nuvem)', as
   assert.equal(nowCode(63, { rainingNow: false, precip: 0.4, cloud: 90 }), 63); // chuva medida agora: mantém
   assert.equal(nowCode(63, { rainingNow: null, precip: 0, cloud: 90 }), 63);   // sem previsão de 15 min: mantém
   assert.equal(nowCode(2, { rainingNow: false, precip: 0, cloud: 90 }), 2);    // não era chuva: não mexe
+});
+
+test('claude: barras contam só desde a renovação da semana', async () => {
+  const { dailyUse } = await import('../widgets/claude/collector.js');
+  const mid = new Date(); mid.setHours(0, 0, 0, 0);
+  const y = mid.getTime() - 86400_000;
+  const r = [{ t: y + 1e6, w: 50 }, { t: y + 2e6, w: 56 }, { t: y + 3e6, w: 2 }, { t: y + 4e6, w: 18 }, { t: mid.getTime() + 1e6, w: 24 }];
+  const d = dailyUse(r, mid.getTime() + 2e6);
+  assert.equal(d[5].value, 18); assert.equal(d[5].renewed, true); // ontem: só depois da virada (2 + 16)
+  assert.equal(d[6].value, 6); assert.equal(d[6].renewed, undefined);
+  assert.equal(d[4].old, true);                                    // antes da virada: semana anterior
+  assert.equal(d[5].value + d[6].value, 24);                       // soma = anel da semana
+  // com a próxima renovação informada pela API (renovou ontem, entre as leituras de 56 e 2)
+  const e = dailyUse(r, mid.getTime() + 2e6, y + 2.5e6 + 7 * 86400_000);
+  assert.equal(e[5].value + e[6].value, 24); assert.equal(e[5].renewed, true);
 });

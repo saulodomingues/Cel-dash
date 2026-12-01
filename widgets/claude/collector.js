@@ -74,19 +74,31 @@ export function normalize(raw, modelKey = 'auto') {
   return { session, week, model, keys: models.map((m) => m.key) };
 }
 
-// Barras: quanto do limite semanal foi gasto em cada um dos últimos 7 dias.
-export function dailyUse(readings, now) {
+// Barras: quanto do limite semanal foi gasto em cada dia, só desde a última renovação da semana
+// (a soma das barras bate com o anel "Semana"). A renovação vem da próxima renovação menos 7 dias
+// ou, sem ela, da última queda nas leituras. Dias antes dela ficam sem valor (old); o dia da
+// virada leva renewed e conta só o que foi gasto depois dela.
+export function dailyUse(readings, now, weekResetsAt = null) {
   const mid = new Date(now); mid.setHours(0, 0, 0, 0);
   const days = Array.from({ length: 7 }, (_, i) => ({ t: mid.getTime() - (6 - i) * 86400_000, value: 0 }));
-  let prev = null;
-  for (const r of readings) {
-    if (typeof r.w !== 'number') continue;
-    const delta = prev === null ? 0 : r.w >= prev ? r.w - prev : r.w; // queda = a semana renovou
+  const dayOf = (t) => { const d = days.findLast((x) => t >= x.t); return d && t < d.t + 86400_000 ? d : null; };
+  const ws = readings.filter((r) => typeof r.w === 'number');
+  let start = weekResetsAt ? weekResetsAt - 7 * 86400_000 : null;
+  if (start === null) for (let i = 1; i < ws.length; i++) if (ws[i].w < ws[i - 1].w) start = ws[i].t;
+  let prev = start === null ? null : 0; // sem renovação conhecida: começa na primeira leitura
+  for (const r of ws) {
+    if (start !== null && r.t < start) continue;
+    const delta = prev === null ? 0 : Math.max(0, r.w >= prev ? r.w - prev : r.w);
     prev = r.w;
-    const d = days.findLast((x) => r.t >= x.t);
-    if (d && r.t < d.t + 86400_000) d.value += delta;
+    const d = dayOf(r.t);
+    if (d) d.value += delta;
   }
-  return days.map((d) => ({ t: d.t, value: Math.round(d.value * 10) / 10 }));
+  const sd = start !== null ? dayOf(start) : null;
+  return days.map((d) => ({
+    t: d.t, value: Math.round(d.value * 10) / 10,
+    ...(d === sd ? { renewed: true } : {}),
+    ...(start !== null && d.t + 86400_000 <= start ? { old: true } : {}),
+  }));
 }
 
 // Curva: leituras da sessão atual (mesmo horário de renovação), no máximo ~60 pontos.
@@ -108,7 +120,7 @@ export async function collect(ctx) {
   if (!n.week && !n.session?.pct && n.session?.pct !== 0) throw new Error('A resposta de uso não trouxe nenhum limite reconhecível. Veja a resposta bruta no /admin.');
   ctx.history.append('claude', { t: now, s: n.session?.pct ?? null, sr: n.session?.resetsAt ?? null, w: n.week?.pct ?? null, m: n.model?.pct ?? null });
   const readings = ctx.history.read('claude', 8, now);
-  return { ...n, days: dailyUse(readings, now), curve: sessionCurve(readings, n.session) };
+  return { ...n, days: dailyUse(readings, now, n.week?.resetsAt), curve: sessionCurve(readings, n.session) };
 }
 
 // Dados de exemplo, iguais aos dos mocks (DEMO=1).
@@ -126,7 +138,7 @@ export function demo() {
     model: { pct: 78, resetsAt: sat.getTime(), key: 'seven_day_fable', label: 'Fable' },
     week: { pct: 41, resetsAt: sat.getTime() },
     keys: ['seven_day_fable'],
-    days: vals.map((v, i) => ({ t: mid.getTime() - (6 - i) * 86400_000, value: v / 10 })),
+    days: vals.map((v, i) => ({ t: mid.getTime() - (6 - i) * 86400_000, value: i < 4 ? 0 : v / 10, ...(i === 4 ? { renewed: true } : {}), ...(i < 4 ? { old: true } : {}) })),
     curve: shape.map((pct, i) => ({ t: start + ((now - start) * i) / (shape.length - 1), pct })),
   };
 }
