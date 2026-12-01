@@ -40,16 +40,19 @@ ${arc(size)}
 }
 
 // Uso diário dos últimos 7 dias em barras deitadas: um dia por linha, hoje primeiro (em âmbar) e depois os anteriores.
-// O valor é quanto do limite semanal foi gasto naquele dia.
+// O valor é quanto do limite semanal foi gasto naquele dia (cinza = antes da renovação da semana).
 function barsH(days) {
   const max = Math.max(...days.map((d) => d.value), 0);
   const val = (v) => (v > 0 && v < 1 ? '<1%' : `${Math.round(v)}%`);
-  // hoje primeiro, depois os dias anteriores (do mais recente ao mais antigo)
+  // hoje primeiro, depois os dias anteriores (do mais recente ao mais antigo). Cada barra em duas
+  // partes: o que foi gasto antes da renovação da semana (cinza) e depois (âmbar hoje, azul nos outros dias)
   const rows = [...days].reverse().map((d, i) => {
     const today = i === 0;
     const w = max > 0 && d.value > 0 ? Math.max(3, (d.value / max) * 100) : 0;
-    return `<span style="font-size: 10.5px; color: ${today ? '#E8EAED' : '#9AA0A6'}; text-align: right">${today ? 'hoje' : WD[new Date(d.t).getDay()]}</span>
-<div style="height: 7px; border-radius: 3px; background: #1C1E22; overflow: hidden"><div style="width: ${w.toFixed(0)}%; height: 100%; border-radius: 3px; background: ${today ? AMBER : '#3A3D44'}"></div></div>
+    const old = Math.min(d.before || 0, d.value), cur = d.value - old;
+    const seg = (v, color) => (v > 0 ? `<div style="flex: ${v} 0 0; background: ${color}"></div>` : '');
+    return `<span style="font-size: 10.5px; color: ${today ? '#E8EAED' : '#9AA0A6'}; text-align: right; white-space: nowrap">${today ? 'hoje' : WD[new Date(d.t).getDay()]}</span>
+<div style="height: 7px; border-radius: 3px; background: #1C1E22; overflow: hidden"><div style="width: ${w.toFixed(0)}%; height: 100%; border-radius: 3px; overflow: hidden; display: flex">${seg(old, '#3A3D44')}${seg(cur, today ? AMBER : BLUE)}</div></div>
 <span style="font-size: 10px; color: ${today ? '#E8EAED' : '#6B7078'}; ${SG}">${val(d.value)}</span>`;
   }).join('\n');
   return `<div role="img" aria-label="Uso diário nos últimos sete dias" style="display: grid; grid-template-columns: auto minmax(0, 1fr) 28px; column-gap: 8px; row-gap: 3px; align-items: center; align-content: center; min-width: 0; height: 100%">
